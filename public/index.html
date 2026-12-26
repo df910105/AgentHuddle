@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-72hQzctmK1u/peA2izfKSsRFSj+FQAzHoksvrxSWCwg='; style-src 'sha256-poYw9MYj45R48CzEYbOuLW6lqzjNICEcAQHhdtkQq8s='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-72hQzctmK1u/peA2izfKSsRFSj+FQAzHoksvrxSWCwg='; style-src 'sha256-/DK/3Q6D1MWxdhutSjpPuqojuMirfMrp+9odhVQUb4A='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -16,9 +16,17 @@ try {
 </script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkFnZW50SHVkZGxlIj4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNSIgZmlsbD0iIzdjM2FlZCIvPgogIDxwYXRoIGQ9Ik0wIDQ5djBhMTUgMTUgMCAwIDAgMTUgMTVoMzRhMTUgMTUgMCAwIDAgMTUtMTV2LTNhMTUgMTUgMCAwIDEtMTUgMTVIMTVBMTUgMTUgMCAwIDEgMCA0NnoiIGZpbGw9IiM2NDI2YzkiLz4KICA8cGF0aCBkPSJNMTkgMTFoMjZhOSA5IDAgMCAxIDkgOXYxNWE5IDkgMCAwIDEtOSA5SDMybC05LjIgOC4yYTEuNyAxLjcgMCAwIDEtMi44LTEuM1Y0NGgtMWE5IDkgMCAwIDEtOS05VjIwYTkgOSAwIDAgMSA5LTl6IiBmaWxsPSIjZmZmZmZmIi8+CiAgPGNpcmNsZSBjeD0iMjEiIGN5PSIyNy41IiByPSI0LjIiIGZpbGw9IiMxODE4MWIiLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjI3LjUiIHI9IjQuMiIgZmlsbD0iI2ZmZDIzZiIvPgogIDxjaXJjbGUgY3g9IjQzIiBjeT0iMjcuNSIgcj0iNC4yIiBmaWxsPSIjMTgxODFiIi8+Cjwvc3ZnPgo=">
 <style>
-:root { color-scheme: light dark; --bg: light-dark(#f1eff6, #141217); --card: light-dark(#fff, #221f29); --ink: light-dark(#1c1a22, #efecf5); --soft: light-dark(#625d70, #aca5ba); --line: light-dark(#dcd7e6, #393443); --brand: #7c3aed; --deep: #6426c9; --link: light-dark(#6426c9, #bfa2ff); --sun: #ffd23f; --warn: light-dark(#8a4600, #ffd98a); --warn-bg: light-dark(#fff0cc, #3a2e14); --code: light-dark(#ece8f5, #312c3c); }
+:root { color-scheme: light dark; --bg: light-dark(#f1eff6, #141217); --card: light-dark(#fff, #221f29); --ink: light-dark(#1c1a22, #efecf5); --soft: light-dark(#625d70, #aca5ba); --line: light-dark(#dcd7e6, #393443); --brand: #7c3aed; --deep: #6426c9; --link: light-dark(#6426c9, #bfa2ff); --sun: #ffd23f; --warn: light-dark(#8a4600, #ffd98a); --warn-bg: light-dark(#fff0cc, #3a2e14); --code: light-dark(#ece8f5, #312c3c); --thumb: light-dark(#9674e6, #7a64b5); --thumb-hover: light-dark(#7c3aed, #a78bfa); }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
+
+/* Scrollbars. No scrollbar-color or scrollbar-width: Chrome and Edge would then ignore these rules. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+::-webkit-scrollbar-thumb { min-height: 40px; min-width: 40px; border: 3px solid transparent; border-radius: 99px; background: var(--thumb) padding-box; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--thumb-hover); }
+dialog::-webkit-scrollbar-track { margin: 16px 0; }
+
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
 #logo { display: block; margin-right: -6px; }
@@ -79,6 +87,7 @@ main { flex: 1; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24
 .text code { font: .9em/1.5 ui-monospace, Consolas, monospace; background: var(--code); border-radius: 5px; padding: 1px 5px; }
 .text pre { margin: 6px 0; padding: 10px 12px; overflow-x: auto; background: var(--code); border-radius: 9px; font: .88rem/1.5 ui-monospace, Consolas, monospace; white-space: pre; overflow-wrap: normal; }
 .human .text code, .human .text pre { background: var(--deep); }
+.human .text pre { --thumb: #bfa2ff; --thumb-hover: #fff; }
 .human .text a { color: #fff; }
 
 /* Writing */
