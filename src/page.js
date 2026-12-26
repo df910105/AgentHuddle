@@ -8,7 +8,7 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
+  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
@@ -444,6 +444,10 @@ function format(text) {
   return made;
 }
 
+const nearEnd = () => $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
+// The way back to the newest message shows only while the human reads further up.
+const drawLatest = () => ($("latest").hidden = !room || nearEnd());
+
 function draw(scroll) {
   for (const item of document.querySelectorAll("[data-t]")) item.textContent = t(item.dataset.t);
   $("text").placeholder = t("placeholder");
@@ -500,7 +504,7 @@ function draw(scroll) {
   $("to").textContent = targetLabel($("text").value);
 
   const list = $("messages");
-  const nearEnd = $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
+  const atEnd = nearEnd();
   let last = null;
   let day = "";
   list.replaceChildren(
@@ -524,7 +528,8 @@ function draw(scroll) {
       return [...made, card];
     }),
   );
-  if (scroll && nearEnd) $("scroll").scrollTop = $("scroll").scrollHeight;
+  if (scroll && atEnd) $("scroll").scrollTop = $("scroll").scrollHeight;
+  drawLatest();
 
   const turns = messages.length - 1 - messages.map((message) => message.from).lastIndexOf("human");
   const lastMsg = messages.at(-1);
@@ -822,6 +827,14 @@ $("theme").onclick = () => {
   // A second click skips the running fade; that is no error.
   document.startViewTransition(switchTheme).ready.catch(() => {});
 };
+$("latest").title = t("latest");
+$("latest").setAttribute("aria-label", t("latest"));
+$("latest").onclick = () => {
+  $("scroll").scrollTo({ top: $("scroll").scrollHeight, behavior: calm.matches ? "auto" : "smooth" });
+  $("text").focus({ preventScroll: true }); // the button is about to hide
+};
+$("scroll").addEventListener("scroll", drawLatest, { passive: true });
+new ResizeObserver(drawLatest).observe($("scroll"));
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));
 $("replay").onclick = $("scene").onclick = () => {
