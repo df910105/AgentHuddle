@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-+UtMnzSibfVUM0D7TAA32jkVgSgPMORwIUvHtA9lxLU='; style-src 'sha256-Aw4i6OoqvLYohtKYauf7OzlOU1a8I97adkdS0pcQguw='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-cnZ6MjMLvTsMJrfPSf4NrgFDDETES+N0kF9nzXELNls='; style-src 'sha256-DY2cWAmla/lG71hnmaeqUtDnxjf6P0+WLcbS1r1jimY='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -162,6 +162,11 @@ dialog li::marker { color: var(--link); font-weight: 700; }
 #rulesError:empty { display: none; }
 dialog label { display: block; margin: 14px 0; font-weight: 600; }
 dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--bg); font-weight: 400; }
+#pathEdit p { margin: -8px 0 14px; }
+#pathWarning { color: var(--warn); }
+#pathWarning:empty { display: none; }
+#pathFixed { display: flex; align-items: center; gap: 12px; }
+#pathShown { flex: 1; color: var(--soft); overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
 @media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } .scene { min-height: 0; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #agents { position: relative; } .agent { position: static; } #tools { margin-left: auto; } }
 @media (max-width: 480px) { header { padding-inline: 12px; } header button { padding-inline: 11px; font-size: .9rem; } header button:not(#theme) svg { display: none; } }
@@ -214,7 +219,12 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
 <dialog id="dialog">
   <h2 data-t="invite"></h2>
   <label><span data-t="agentName"></span><input id="name" value="claude" maxlength="20" pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off"></label>
-  <label><span data-t="folderPath"></span><input id="path" placeholder="C:\Users\me\my-huddle" autocomplete="off"></label>
+  <div id="pathEdit">
+    <label><span data-t="folderPath"></span><input id="path" autocomplete="off" aria-describedby="pathHint pathWarning"></label>
+    <p id="pathWarning" role="status"></p>
+    <p id="pathHint" class="soft" data-t="pathHint"></p>
+  </div>
+  <div id="pathFixed" hidden><b data-t="folder"></b><span id="pathShown"></span><button type="button" id="pathChange" data-t="change"></button></div>
   <label><span data-t="paste"></span><textarea id="prompt" rows="5" readonly></textarea></label>
   <div class="row"><button id="close" data-t="close"></button><button id="copy" class="main" data-t="copy"></button></div>
 </dialog>
@@ -658,7 +668,10 @@ const TEXT = {
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
   about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
-  agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
+  agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", folder: "Folder", change: "Change",
+  pathHint: "Needed only once: the browser tells this page the name of your folder, but not where it is. Windows: right-click the folder in File Explorer and choose “Copy as path”. Mac: right-click it in Finder, hold Option and choose “Copy as Pathname”.",
+  pathOther: "This is not the full path of “{0}”, the folder you opened.",
+  paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
   all: "everyone", human: "You", placeholder: "Write to everyone, or type @ for one agent and / for commands. Shift+Enter starts a new line.",
   listening: "listening", working: "working", away: "away",
@@ -1258,8 +1271,14 @@ async function archiveMessages(folder, names) {
   return { count, folderName };
 }
 
+// "Copy as path" on Windows puts quotation marks around the path.
+const cleanPath = (text) => text.trim().replace(/^["']|["']$/g, "").replace(/[\\/]+$/, "");
+// Whether a path is complete and ends with the name of the opened folder.
+const fitsFolder = (path, name) => /^([a-z]:[\\/]|[\\/~])/i.test(path) && path.split(/[\\/]/).at(-1).toLowerCase() === name.toLowerCase();
+
 function drawPrompt() {
-  const folder = ($("path").value.trim() || "…").replace(/^"|"$/g, "").replace(/[\\/]+$/, "");
+  const folder = cleanPath($("path").value) || "…";
+  $("pathWarning").textContent = folder === "…" || fitsFolder(folder, room.name) ? "" : t("pathOther", room.name);
   $("prompt").value = t("prompt", `${folder}${folder.includes("\\") ? "\\" : "/"}HUDDLE.md`, $("name").value.trim());
   $("copy").disabled = folder === "…" || !NAME.test($("name").value.trim()) || ["human", "all"].includes($("name").value.trim());
   $("copy").textContent = t("copy");
@@ -1405,8 +1424,21 @@ $("pause").onclick = attempt(async () => {
 });
 $("invite").onclick = () => {
   $("path").value = localStorage.getItem(`huddle-path:${room.name}`) ?? "";
+  $("path").placeholder = `${/^win/i.test(navigator.platform) ? "C:\\Users\\me\\" : "/Users/me/"}${room.name}`;
+  // A path that was entered before stands there as text; only a new or doubtful one asks for input.
+  const path = cleanPath($("path").value);
+  const fixed = fitsFolder(path, room.name);
+  $("pathShown").textContent = path;
+  $("pathFixed").hidden = !fixed;
+  $("pathEdit").hidden = fixed;
   drawPrompt();
   $("dialog").showModal();
+  $(fixed ? "name" : "path").select();
+};
+$("pathChange").onclick = () => {
+  $("pathFixed").hidden = true;
+  $("pathEdit").hidden = false;
+  $("path").select();
 };
 $("rules").onclick = attempt(async () => {
   let text = "";

@@ -10,7 +10,10 @@ const TEXT = {
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
   about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
-  agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
+  agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", folder: "Folder", change: "Change",
+  pathHint: "Needed only once: the browser tells this page the name of your folder, but not where it is. Windows: right-click the folder in File Explorer and choose “Copy as path”. Mac: right-click it in Finder, hold Option and choose “Copy as Pathname”.",
+  pathOther: "This is not the full path of “{0}”, the folder you opened.",
+  paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
   all: "everyone", human: "You", placeholder: "Write to everyone, or type @ for one agent and / for commands. Shift+Enter starts a new line.",
   listening: "listening", working: "working", away: "away",
@@ -610,8 +613,14 @@ async function archiveMessages(folder, names) {
   return { count, folderName };
 }
 
+// "Copy as path" on Windows puts quotation marks around the path.
+const cleanPath = (text) => text.trim().replace(/^["']|["']$/g, "").replace(/[\\/]+$/, "");
+// Whether a path is complete and ends with the name of the opened folder.
+const fitsFolder = (path, name) => /^([a-z]:[\\/]|[\\/~])/i.test(path) && path.split(/[\\/]/).at(-1).toLowerCase() === name.toLowerCase();
+
 function drawPrompt() {
-  const folder = ($("path").value.trim() || "…").replace(/^"|"$/g, "").replace(/[\\/]+$/, "");
+  const folder = cleanPath($("path").value) || "…";
+  $("pathWarning").textContent = folder === "…" || fitsFolder(folder, room.name) ? "" : t("pathOther", room.name);
   $("prompt").value = t("prompt", `${folder}${folder.includes("\\") ? "\\" : "/"}HUDDLE.md`, $("name").value.trim());
   $("copy").disabled = folder === "…" || !NAME.test($("name").value.trim()) || ["human", "all"].includes($("name").value.trim());
   $("copy").textContent = t("copy");
@@ -757,8 +766,21 @@ $("pause").onclick = attempt(async () => {
 });
 $("invite").onclick = () => {
   $("path").value = localStorage.getItem(`huddle-path:${room.name}`) ?? "";
+  $("path").placeholder = `${/^win/i.test(navigator.platform) ? "C:\\Users\\me\\" : "/Users/me/"}${room.name}`;
+  // A path that was entered before stands there as text; only a new or doubtful one asks for input.
+  const path = cleanPath($("path").value);
+  const fixed = fitsFolder(path, room.name);
+  $("pathShown").textContent = path;
+  $("pathFixed").hidden = !fixed;
+  $("pathEdit").hidden = fixed;
   drawPrompt();
   $("dialog").showModal();
+  $(fixed ? "name" : "path").select();
+};
+$("pathChange").onclick = () => {
+  $("pathFixed").hidden = true;
+  $("pathEdit").hidden = false;
+  $("path").select();
 };
 $("rules").onclick = attempt(async () => {
   let text = "";
