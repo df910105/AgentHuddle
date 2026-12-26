@@ -1,6 +1,7 @@
 // AgentHuddle helper: lets an AI agent talk in this folder. Plain Node.js, no packages, no network.
 //   node huddle.mjs wait --as <name> [--timeout <seconds>]
 //   node huddle.mjs send --as <name> --to <name|human|all> --file <text file>   (or pipe the text in)
+//   node huddle.mjs usage --as <name> [--five-hour <percent>] [--weekly <percent>] [--tokens <count>] ...
 //   node huddle.mjs read [--last <count>]
 //   node huddle.mjs rules
 import fs from "node:fs";
@@ -10,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 const MAX_TEXT = 20000;
 const MAX_RULES = 4000;
-const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true };
+const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30 };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -41,6 +42,9 @@ function writeWhole(file, text) {
   }
 }
 
+// "to" holds one name, or several with commas.
+export const readers = (to) => (to ?? "").split(",").map((name) => name.trim());
+
 export function parseMessage(id, text) {
   const [head, ...rest] = text.replace(/\r\n/g, "\n").split("\n\n");
   const fields = Object.fromEntries(
@@ -49,7 +53,7 @@ export function parseMessage(id, text) {
       return [line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim()];
     }),
   );
-  if (!NAME.test(fields.from ?? "") || !NAME.test(fields.to ?? "")) return null;
+  if (!NAME.test(fields.from ?? "") || !readers(fields.to).every((name) => NAME.test(name))) return null;
   return { id, from: fields.from, to: fields.to, text: rest.join("\n\n").trim() };
 }
 
@@ -67,6 +71,8 @@ export function readMessages(room) {
 export function settings(room) {
   const found = { ...DEFAULTS, ...readJson(path.join(room, "settings.json"), {}) };
   if (!Number.isInteger(found.limit) || found.limit < 1 || found.limit > 20) found.limit = DEFAULTS.limit;
+  if (!["ask", "answer", "every"].includes(found.usage)) found.usage = DEFAULTS.usage;
+  if (!Number.isInteger(found.usageEvery) || found.usageEvery < 1 || found.usageEvery > 1440) found.usageEvery = DEFAULTS.usageEvery;
   return found;
 }
 
@@ -121,11 +127,11 @@ export function agentTurnsSinceHuman(messages) {
 
 // An agent wakes for a message addressed to it, and for what the human says to everyone.
 export const isFor = (message, name) =>
-  message.from !== name && (message.to === name || (message.to === "all" && message.from === "human"));
+  message.from !== name && (readers(message.to).includes(name) || (message.to === "all" && message.from === "human"));
 
 export function sendMessage(room, { from, to, text }) {
   if (!NAME.test(from ?? "") || from === "human" || from === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
-  if (!NAME.test(to ?? "")) throw new Error("Say who it is for with --to: a name, human or all.");
+  if (!readers(to).every((name) => NAME.test(name))) throw new Error("Say who it is for with --to: a name, human or all.");
   const body = (text ?? "").trim();
   if (!body) throw new Error("The message is empty.");
   if (body.length > MAX_TEXT) throw new Error(`The message is longer than ${MAX_TEXT} characters. Put the details in a file and name the file.`);
@@ -145,6 +151,37 @@ export function sendMessage(room, { from, to, text }) {
   const id = `${stamp}-${from}-${Math.random().toString(36).slice(2, 6)}.md`;
   writeWhole(path.join(folder, id), `from: ${from}\nto: ${to}\n\n${body}\n`);
   return id;
+}
+
+// What an agent says about its own allowance. Unknown values stay away; nobody guesses.
+const USAGE = {
+  "five-hour": ["fiveHour", "percent"], "five-hour-reset": ["fiveHourReset", "time"],
+  weekly: ["weekly", "percent"], "weekly-reset": ["weeklyReset", "time"],
+  tokens: ["tokens", "count"], "token-limit": ["tokenLimit", "count"],
+};
+export function saveUsage(room, name, given) {
+  if (!NAME.test(name ?? "") || name === "human" || name === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
+  const report = { at: Date.now() };
+  for (const [key, value] of Object.entries(given)) {
+    if (!Object.hasOwn(USAGE, key)) throw new Error(`Unknown value --${key}. Known: ${Object.keys(USAGE).map((known) => `--${known}`).join(", ")}.`);
+    const [field, kind] = USAGE[key];
+    const number = kind === "time" ? Date.parse(value) : /^\d+(\.\d+)?$/.test(value ?? "") ? Number(value) : NaN;
+    if (!Number.isFinite(number) || (kind === "percent" && number > 100)) throw new Error(`--${key} needs a ${kind === "time" ? "time such as 2026-01-31T09:00:00Z" : kind === "percent" ? "number from 0 to 100" : "number"}.`);
+    report[field] = number;
+  }
+  fs.mkdirSync(path.join(room, "agents"), { recursive: true });
+  writeWhole(path.join(room, "agents", `${name}.usage.json`), JSON.stringify(report));
+}
+
+const USAGE_COMMAND = `node huddle.mjs usage --as <name> [${Object.keys(USAGE).map((key) => `--${key} <${USAGE[key][1]}>`).join("] [")}]`;
+export const asksUsage = (message) => message.from === "human" && /^\/usage(\s|$)/i.test(message.text);
+
+// After an answer: does the human want a usage report with it?
+export function usageDue(room, name) {
+  const { usage, usageEvery } = settings(room);
+  if (usage === "ask") return false;
+  const { at = 0 } = readJson(path.join(room, "agents", `${name}.usage.json`), {});
+  return usage === "answer" || Date.now() - at >= usageEvery * 60000;
 }
 
 export async function waitForMessages(room, name, { timeout = 0, every = 1000 } = {}) {
@@ -196,15 +233,27 @@ async function main([command, ...rest]) {
     const rules = found.length ? newRules(room, option("as")) : "";
     if (rules) console.log(rules);
     console.log(found.length ? found.map(show).join("\n") : "No new message for you yet. Run the same command again to keep listening.");
+    if (found.some((message) => asksUsage(message) && isFor(message, option("as")))) {
+      console.log(`"/usage" asks for your own usage. Send no message for it; run this and leave out what you cannot find out:\n${USAGE_COMMAND}`);
+    }
   } else if (command === "send") {
     const text = fs.readFileSync(option("file") ?? 0, "utf8");
     console.log(`Sent ${sendMessage(room, { from: option("as"), to: option("to"), text })}`);
+    if (usageDue(room, option("as"))) console.log(`The human also wants your usage now. Leave out what you cannot find out:\n${USAGE_COMMAND}`);
+  } else if (command === "usage") {
+    const given = {};
+    for (let i = 0; i < rest.length; i += 2) {
+      if (!rest[i].startsWith("--")) throw new Error(`Not understood: ${rest[i]}`);
+      if (rest[i] !== "--as") given[rest[i].slice(2)] = rest[i + 1];
+    }
+    saveUsage(room, option("as"), given);
+    console.log("Usage saved. The human sees it on the page; send no message about it.");
   } else if (command === "read") {
     console.log(readMessages(room).slice(-Number(option("last") ?? 20)).map(show).join("\n"));
   } else if (command === "rules") {
     console.log(roomRules(room));
   } else {
-    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | read [--last <count>] | rules");
+    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | usage --as <name> ... | read [--last <count>] | rules");
   }
 }
 

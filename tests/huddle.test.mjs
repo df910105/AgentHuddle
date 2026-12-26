@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { isFor, leadOf, newRules, parseMessage, readMessages, sendMessage, waitForMessages } from "../src/huddle.mjs";
+import { asksUsage, isFor, leadOf, newRules, parseMessage, readMessages, saveUsage, sendMessage, usageDue, waitForMessages } from "../src/huddle.mjs";
 
 const room = () => fs.mkdtempSync(path.join(os.tmpdir(), "huddle-"));
 let count = 0;
@@ -132,4 +132,55 @@ test("a state file that cannot be written does not end the listening", async () 
   human(folder, "a", "hi");
   assert.equal((await waitForMessages(folder, "a", { timeout: 5, every: 10 })).length, 1);
   assert.deepEqual(fs.readdirSync(path.join(folder, "agents")).filter((name) => name.endsWith(".tmp")), []);
+});
+
+test("a message can have several readers", () => {
+  const message = parseMessage("x.md", "from: human\nto: claude, codex\n\nhi");
+  assert.deepEqual(["claude", "codex", "antigravity"].map((name) => isFor(message, name)), [true, true, false]);
+  assert.equal(parseMessage("x.md", "from: human\nto: claude, ../x\n\nhi"), null);
+  assert.throws(() => sendMessage(room(), { from: "a", to: "b,", text: "x" }));
+});
+
+test("a usage report holds only what the agent knows, and is no message", () => {
+  const folder = room();
+  const saved = () => JSON.parse(fs.readFileSync(path.join(folder, "agents", "a.usage.json"), "utf8"));
+  saveUsage(folder, "a", { "five-hour": "9.5", "five-hour-reset": "2026-01-31T09:00:00Z" });
+  const { at, ...rest } = saved();
+  assert.ok(Date.now() - at < 5000);
+  assert.deepEqual(rest, { fiveHour: 9.5, fiveHourReset: Date.parse("2026-01-31T09:00:00Z") });
+  for (const wrong of [{ weekly: "101" }, { weekly: "about 5" }, { weekly: undefined }, { "weekly-reset": "soon" }, { week: "5" }, { toString: "5" }]) {
+    assert.throws(() => saveUsage(folder, "a", wrong));
+  }
+  assert.equal(saved().fiveHour, 9.5);
+  assert.equal(readMessages(folder).length, 0);
+  assert.throws(() => saveUsage(folder, "../a", {}));
+  assert.match(newRules(folder, "b"), /Lead today: nobody/);
+});
+
+test("usage is due as the human chose", () => {
+  const folder = room();
+  const choose = (value) => fs.writeFileSync(path.join(folder, "settings.json"), JSON.stringify(value));
+  assert.equal(usageDue(folder, "a"), false);
+  choose({ usage: "every", usageEvery: 10 });
+  assert.equal(usageDue(folder, "a"), true);
+  saveUsage(folder, "a", {});
+  assert.equal(usageDue(folder, "a"), false);
+  fs.writeFileSync(path.join(folder, "agents", "a.usage.json"), JSON.stringify({ at: Date.now() - 11 * 60000 }));
+  assert.equal(usageDue(folder, "a"), true);
+  saveUsage(folder, "a", {});
+  choose({ usage: "answer" });
+  assert.equal(usageDue(folder, "a"), true);
+  choose({ usage: "nonsense" });
+  assert.equal(usageDue(folder, "a"), false);
+});
+
+test("wait explains /usage to the agent that is asked", () => {
+  const folder = room();
+  const tool = path.join(folder, "huddle.mjs");
+  fs.copyFileSync(new URL("../src/huddle.mjs", import.meta.url), tool);
+  human(folder, "a", "/usage @a");
+  assert.match(execFileSync(process.execPath, [tool, "wait", "--as", "a", "--timeout", "5"], { encoding: "utf8" }), /usage --as <name>/);
+  assert.match(execFileSync(process.execPath, [tool, "usage", "--as", "a", "--weekly", "34"], { encoding: "utf8" }), /Usage saved/);
+  assert.equal(asksUsage({ from: "human", text: "/usages" }), false);
+  assert.equal(asksUsage({ from: "b", text: "/usage" }), false);
 });

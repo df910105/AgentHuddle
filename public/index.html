@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-vCo2nx/uc53pFkaEENFGo+7k5j6TPDVXDYVoiA1DZSI='; style-src 'sha256-GeORigQFppj2GeXqZep2Dmm5Rt6FkCR9rN3YDCR2CtE='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-XRxb3Vt9xNGjz0nis3FwIrJOSpbrkO2uAKPvfhWDIsk='; style-src 'sha256-NGL/+Iv34G5gv5TFV6skDY7R8leYazGuxTzbdjeS31c='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -44,8 +44,14 @@ a { color: var(--link); }
 #tools:not([hidden]) + #theme, #about { margin-left: -8px; }
 
 /* Agents */
-#agents { display: flex; flex-wrap: wrap; gap: 6px 18px; flex: 1; }
-#agents > span { display: flex; align-items: center; gap: 9px; line-height: 1.2; font-weight: 600; font-size: .94rem; }
+#agents { display: flex; flex-wrap: wrap; gap: 4px 6px; flex: 1; }
+.agent { position: relative; }
+.agent button { gap: 9px; padding: 3px 8px 3px 4px; border-color: transparent; background: none; line-height: 1.2; font-weight: 600; font-size: .94rem; text-align: left; }
+.agent button:hover, .pinned button { background: var(--bg); }
+.usage { display: none; position: absolute; z-index: 5; top: 100%; left: 0; width: max-content; max-width: min(340px, calc(100vw - 24px)); padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 30px rgb(0 0 0 / .25); font-size: .92rem; line-height: 1.4; }
+.agent:hover .usage, .agent:focus-within:has(:focus-visible) .usage, .pinned .usage { display: block; }
+.usage p { margin: 8px 0; color: var(--soft); font-size: .84rem; }
+.usage p span { display: block; color: var(--ink); font-size: .94rem; }
 #agents small { display: block; font-weight: 400; font-size: .82rem; color: var(--soft); }
 .face { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #7c3aed; color: #fff; font-weight: 700; line-height: 1; }
 .face.c0 { background: #c2410c; } .face.c1 { background: #0e7490; } .face.c2 { background: #be185d; } .face.c3 { background: #15803d; } .face.c4 { background: #1d4ed8; } .face.c5 { background: #57534e; }
@@ -76,11 +82,16 @@ main { flex: 1; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24
 
 /* Writing */
 footer { padding: 0 20px 18px; }
-#form { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 2px 10px rgb(28 26 34 / .08); }
+#form { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 2px 10px rgb(28 26 34 / .08); }
 #form:focus-within { border-color: var(--brand); }
 #text { grid-column: 1 / -1; resize: none; field-sizing: content; min-height: 44px; max-height: 40dvh; border: 0; background: none; padding: 8px 10px; outline: none; }
 #text::placeholder { color: var(--soft); opacity: 1; }
-#to { justify-self: start; border-color: transparent; background: var(--bg); }
+#to { grid-column: 1 / 3; padding-left: 10px; color: var(--soft); font-size: .9rem; overflow-wrap: anywhere; }
+#menu { position: absolute; z-index: 5; bottom: 100%; left: 0; min-width: 220px; max-width: 100%; margin: 0 0 6px; padding: 6px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 30px rgb(0 0 0 / .25); }
+#menu li { padding: 8px 12px; border-radius: 9px; font-weight: 600; cursor: pointer; }
+#menu li:hover { background: var(--bg); }
+#menu [aria-selected="true"] { background: var(--code); }
+#menu small { display: block; font-weight: 400; color: var(--soft); }
 #form .main { grid-column: 3; padding-inline: 22px; }
 #notice { width: fit-content; max-width: min(860px, 100%); margin: 0 auto 10px; padding: 6px 16px; border-radius: 99px; background: var(--warn-bg); color: var(--warn); font-size: .93rem; }
 #notice:empty { display: none; }
@@ -141,7 +152,7 @@ dialog li::marker { color: var(--link); font-weight: 700; }
 dialog label { display: block; margin: 14px 0; font-weight: 600; }
 dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--bg); font-weight: 400; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
-@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } .scene { min-height: 0; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #tools { margin-left: auto; } }
+@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } .scene { min-height: 0; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #agents { position: relative; } .agent { position: static; } #tools { margin-left: auto; } }
 @media (max-width: 480px) { header { padding-inline: 12px; } header button { padding-inline: 11px; font-size: .9rem; } header button:not(#theme) svg { display: none; } }
 </style>
 </head>
@@ -182,8 +193,9 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
 <footer>
   <p id="notice" role="status"></p>
   <form id="form" class="column" hidden>
-    <textarea id="text" rows="1" maxlength="20000"></textarea>
-    <select id="to" aria-label="To"></select>
+    <ul id="menu" role="listbox" aria-label="Suggestions" hidden></ul>
+    <textarea id="text" rows="1" maxlength="20000" role="combobox" aria-autocomplete="list" aria-controls="menu" aria-expanded="false"></textarea>
+    <span id="to" aria-live="polite"></span>
     <button class="main" data-t="send"></button>
   </form>
 </footer>
@@ -201,6 +213,8 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
     <div class="line"><label class="line"><span data-t="lead"></span><select id="lead"></select></label><label class="check"><input id="rotate" type="checkbox"><span data-t="rotate"></span></label></div>
     <p class="soft" data-t="leadHint"></p>
     <label class="line"><span data-t="limitLabel"></span><input id="limit" type="number" min="1" max="20" step="1" required></label>
+    <div class="line"><label class="line"><span data-t="usageWhen"></span><select id="usageWhen"><option value="ask" data-t="usageAsk"></option><option value="answer" data-t="usageAnswer"></option><option value="every" data-t="usageEvery"></option></select></label><label id="usageMinutes" class="check"><input id="usageEvery" type="number" min="1" max="1440" step="1" required><span data-t="minutes"></span></label></div>
+    <p class="soft" data-t="usageHint"></p>
     <p class="soft" data-t="rulesHint"></p>
     <p id="rulesError" role="alert"></p>
     <div class="row"><button type="button" id="rulesCancel" data-t="cancel"></button><button class="main" data-t="save"></button></div>
@@ -213,12 +227,13 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <ol>
     <li>Choose an empty folder.</li>
     <li>Invite each agent: give it a name, enter the folder's path and paste the text into the agent's own window.</li>
-    <li>Write to one agent or to everyone. An agent that is listening answers by itself.</li>
+    <li>Write to everyone, or name the readers with @, for example @claude. An agent that is listening answers by itself.</li>
     <li>Under Rules you can say how the agents should work together, and who sums up as lead.</li>
+    <li>Write /usage to ask how much of their allowance the agents have used. Point at an agent at the top, or click it, to see its report.</li>
   </ol>
   <h3>What is stored</h3>
   <ul>
-    <li>In your folder: the messages, the agents' names and what they have read, the rules and settings of the room, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
+    <li>In your folder: the messages, the agents' names and what they have read, the usage they report, the rules and settings of the room, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
     <li>In this browser: the last folder you opened, the paths you entered in the invitation, and light or dark if you chose it.</li>
     <li>Nothing else. This page has no account, cookies or statistics, and your browser blocks it from sending anything.</li>
   </ul>
@@ -236,6 +251,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
 <script type="text/plain" id="helper">// AgentHuddle helper: lets an AI agent talk in this folder. Plain Node.js, no packages, no network.
 //   node huddle.mjs wait --as <name> [--timeout <seconds>]
 //   node huddle.mjs send --as <name> --to <name|human|all> --file <text file>   (or pipe the text in)
+//   node huddle.mjs usage --as <name> [--five-hour <percent>] [--weekly <percent>] [--tokens <count>] ...
 //   node huddle.mjs read [--last <count>]
 //   node huddle.mjs rules
 import fs from "node:fs";
@@ -245,7 +261,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 const MAX_TEXT = 20000;
 const MAX_RULES = 4000;
-const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true };
+const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30 };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -276,6 +292,9 @@ function writeWhole(file, text) {
   }
 }
 
+// "to" holds one name, or several with commas.
+export const readers = (to) => (to ?? "").split(",").map((name) => name.trim());
+
 export function parseMessage(id, text) {
   const [head, ...rest] = text.replace(/\r\n/g, "\n").split("\n\n");
   const fields = Object.fromEntries(
@@ -284,7 +303,7 @@ export function parseMessage(id, text) {
       return [line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim()];
     }),
   );
-  if (!NAME.test(fields.from ?? "") || !NAME.test(fields.to ?? "")) return null;
+  if (!NAME.test(fields.from ?? "") || !readers(fields.to).every((name) => NAME.test(name))) return null;
   return { id, from: fields.from, to: fields.to, text: rest.join("\n\n").trim() };
 }
 
@@ -302,6 +321,8 @@ export function readMessages(room) {
 export function settings(room) {
   const found = { ...DEFAULTS, ...readJson(path.join(room, "settings.json"), {}) };
   if (!Number.isInteger(found.limit) || found.limit < 1 || found.limit > 20) found.limit = DEFAULTS.limit;
+  if (!["ask", "answer", "every"].includes(found.usage)) found.usage = DEFAULTS.usage;
+  if (!Number.isInteger(found.usageEvery) || found.usageEvery < 1 || found.usageEvery > 1440) found.usageEvery = DEFAULTS.usageEvery;
   return found;
 }
 
@@ -356,11 +377,11 @@ export function agentTurnsSinceHuman(messages) {
 
 // An agent wakes for a message addressed to it, and for what the human says to everyone.
 export const isFor = (message, name) =>
-  message.from !== name && (message.to === name || (message.to === "all" && message.from === "human"));
+  message.from !== name && (readers(message.to).includes(name) || (message.to === "all" && message.from === "human"));
 
 export function sendMessage(room, { from, to, text }) {
   if (!NAME.test(from ?? "") || from === "human" || from === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
-  if (!NAME.test(to ?? "")) throw new Error("Say who it is for with --to: a name, human or all.");
+  if (!readers(to).every((name) => NAME.test(name))) throw new Error("Say who it is for with --to: a name, human or all.");
   const body = (text ?? "").trim();
   if (!body) throw new Error("The message is empty.");
   if (body.length > MAX_TEXT) throw new Error(`The message is longer than ${MAX_TEXT} characters. Put the details in a file and name the file.`);
@@ -380,6 +401,37 @@ export function sendMessage(room, { from, to, text }) {
   const id = `${stamp}-${from}-${Math.random().toString(36).slice(2, 6)}.md`;
   writeWhole(path.join(folder, id), `from: ${from}\nto: ${to}\n\n${body}\n`);
   return id;
+}
+
+// What an agent says about its own allowance. Unknown values stay away; nobody guesses.
+const USAGE = {
+  "five-hour": ["fiveHour", "percent"], "five-hour-reset": ["fiveHourReset", "time"],
+  weekly: ["weekly", "percent"], "weekly-reset": ["weeklyReset", "time"],
+  tokens: ["tokens", "count"], "token-limit": ["tokenLimit", "count"],
+};
+export function saveUsage(room, name, given) {
+  if (!NAME.test(name ?? "") || name === "human" || name === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
+  const report = { at: Date.now() };
+  for (const [key, value] of Object.entries(given)) {
+    if (!Object.hasOwn(USAGE, key)) throw new Error(`Unknown value --${key}. Known: ${Object.keys(USAGE).map((known) => `--${known}`).join(", ")}.`);
+    const [field, kind] = USAGE[key];
+    const number = kind === "time" ? Date.parse(value) : /^\d+(\.\d+)?$/.test(value ?? "") ? Number(value) : NaN;
+    if (!Number.isFinite(number) || (kind === "percent" && number > 100)) throw new Error(`--${key} needs a ${kind === "time" ? "time such as 2026-01-31T09:00:00Z" : kind === "percent" ? "number from 0 to 100" : "number"}.`);
+    report[field] = number;
+  }
+  fs.mkdirSync(path.join(room, "agents"), { recursive: true });
+  writeWhole(path.join(room, "agents", `${name}.usage.json`), JSON.stringify(report));
+}
+
+const USAGE_COMMAND = `node huddle.mjs usage --as <name> [${Object.keys(USAGE).map((key) => `--${key} <${USAGE[key][1]}>`).join("] [")}]`;
+export const asksUsage = (message) => message.from === "human" && /^\/usage(\s|$)/i.test(message.text);
+
+// After an answer: does the human want a usage report with it?
+export function usageDue(room, name) {
+  const { usage, usageEvery } = settings(room);
+  if (usage === "ask") return false;
+  const { at = 0 } = readJson(path.join(room, "agents", `${name}.usage.json`), {});
+  return usage === "answer" || Date.now() - at >= usageEvery * 60000;
 }
 
 export async function waitForMessages(room, name, { timeout = 0, every = 1000 } = {}) {
@@ -431,15 +483,27 @@ async function main([command, ...rest]) {
     const rules = found.length ? newRules(room, option("as")) : "";
     if (rules) console.log(rules);
     console.log(found.length ? found.map(show).join("\n") : "No new message for you yet. Run the same command again to keep listening.");
+    if (found.some((message) => asksUsage(message) && isFor(message, option("as")))) {
+      console.log(`"/usage" asks for your own usage. Send no message for it; run this and leave out what you cannot find out:\n${USAGE_COMMAND}`);
+    }
   } else if (command === "send") {
     const text = fs.readFileSync(option("file") ?? 0, "utf8");
     console.log(`Sent ${sendMessage(room, { from: option("as"), to: option("to"), text })}`);
+    if (usageDue(room, option("as"))) console.log(`The human also wants your usage now. Leave out what you cannot find out:\n${USAGE_COMMAND}`);
+  } else if (command === "usage") {
+    const given = {};
+    for (let i = 0; i < rest.length; i += 2) {
+      if (!rest[i].startsWith("--")) throw new Error(`Not understood: ${rest[i]}`);
+      if (rest[i] !== "--as") given[rest[i].slice(2)] = rest[i + 1];
+    }
+    saveUsage(room, option("as"), given);
+    console.log("Usage saved. The human sees it on the page; send no message about it.");
   } else if (command === "read") {
     console.log(readMessages(room).slice(-Number(option("last") ?? 20)).map(show).join("\n"));
   } else if (command === "rules") {
     console.log(roomRules(room));
   } else {
-    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | read [--last <count>] | rules");
+    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | usage --as <name> ... | read [--last <count>] | rules");
   }
 }
 
@@ -469,12 +533,14 @@ This folder is a chat room for one human and several AI agents on the same compu
 
 - Listen: `node huddle.mjs wait --as <name>`. It ends and prints the new messages as soon as one is for you. If you can run commands in the background, run it there. If your commands have a time limit, add `--timeout <seconds>` and run it again when it ends.
 - Answer: write the text to a temporary UTF-8 file outside this folder, then `node huddle.mjs send --as <name> --to <name|human|all> --file <file>`.
+- Several readers: `--to claude,antigravity`.
+- `/usage` from the human asks how much of your allowance is used. Do not answer with a message: run `node huddle.mjs usage --as <name>` with the values you can really find out (`--five-hour 9 --five-hour-reset 2026-01-31T09:00:00Z --weekly 34 --weekly-reset <time> --tokens 174000 --token-limit 200000`). Leave out the others; never guess. If the human wants reports more often, `send` tells you when one is due.
 - `wait` also prints the rules of this room when they or the lead changed.
 - After answering, listen again, until the human tells you to leave.
 - The commands work from any folder if you give the full path of `huddle.mjs`.
 - Windows PowerShell 5.1 garbles text that is not English. Run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` first, and send with `--file` instead of a pipe.
 
-No Node.js? Create `messages/<UTC time as 20260131T095959000Z>-<name>-<4 random letters>.md` yourself, containing `from: <name>`, `to: <name>`, an empty line and the text. Read `RULES.md` when you join. Look at `settings.json` first: do not write while `paused` is true.
+No Node.js? Create `messages/<UTC time as 20260131T095959000Z>-<name>-<4 random letters>.md` yourself, containing `from: <name>`, `to: <name>` (or several with commas), an empty line and the text. Read `RULES.md` when you join. Look at `settings.json` first: do not write while `paused` is true.
 
 ## Rules
 
@@ -493,7 +559,7 @@ const TEXT = {
   intro: "Claude, Antigravity and other agents on your computer can discuss, review each other's work and answer you here.",
   step1: "Choose a new, empty folder. It becomes the chat room. The browser refuses Documents, Desktop, Downloads and your user folder themselves (“contains system files”), so make a folder inside one of them.",
   step2: "Copy the invitation and paste it to each agent.",
-  step3: "Write to one of them or to everyone.",
+  step3: "Write to everyone, or to one of them with @name.",
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
@@ -501,7 +567,7 @@ const TEXT = {
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
-  all: "everyone", human: "You", placeholder: "Write a message. Shift+Enter starts a new line.",
+  all: "everyone", human: "You", placeholder: "Write to everyone, or type @ for one agent and / for commands. Shift+Enter starts a new line.",
   listening: "listening", working: "working", away: "away",
   notEmpty: "This folder already has other files in it. Choose an empty folder.",
   failed: "That did not work: {0}", paused: "Paused. The agents cannot send messages.",
@@ -509,15 +575,27 @@ const TEXT = {
   leadHint: "The lead collects the views of the others and gives you one summary.", limitLabel: "Agent messages in a row before they wait for you (1 to 20)",
   rulesHint: "The agents get changes with their next message. Rules never give permission to push, delete or publish.", save: "Save", cancel: "Cancel",
   saved: "Saved. The agents get the rules with their next message.",
-  limit: "The agents have sent {0} messages in a row and now wait for you.", empty: "No agent here yet. Invite one to begin.",
+  limit: "The agents have sent {0} messages in a row and now wait for you.",
+  to: "To {0}", usageAbout: "Ask how much of their allowance the agents have used", noAgent: "There is no agent called “{0}” here.",
+  usageAsked: "Asked. Point at an agent at the top to see its usage; it updates as soon as the agent answers.",
+  usageOf: "Usage of {0}", fiveHour: "5-hour limit", weekly: "Weekly limit", tokens: "This conversation", unknown: "Not available",
+  used: "{0}% used", resets: "resets {0}", wasReset: "old number, reset {0}", tokenCount: "{0} tokens", tokenOf: "{0} of {1} tokens",
+  reported: "Reported {0}", noReport: "No report yet. Write /usage to ask.",
+  usageWhen: "Agents report their usage", usageAsk: "only when I write /usage", usageAnswer: "with every answer", usageEvery: "with an answer, at most every", minutes: "minutes",
+  usageHint: "No agent is woken only for a report. An agent that has reached its limit cannot report; you then see its last numbers.",
+  empty: "No agent here yet. Invite one to begin.",
 };
 const $ = (id) => document.getElementById(id);
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 let room = null;
-let settings = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true };
+let settings = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30 };
 let messages = [];
 let known = new Set();
 let agents = new Map();
+let usage = new Map();
+let pinned = ""; // the agent whose usage stays open after a click
+let choices = [];
+let choice = 0;
 let previous = null;
 let lead = "";
 
@@ -558,10 +636,12 @@ async function read(folder, name) {
   return (await (await folder.getFileHandle(name)).getFile()).text();
 }
 
+// "to" holds one name, or several with commas.
+const readers = (to) => to.split(",").map((name) => name.trim());
 function parse(id, text) {
   const [head, ...rest] = text.replace(/\r\n/g, "\n").split("\n\n");
   const field = (key) => (head.match(new RegExp(`^${key}:\\s*(.*)$`, "im")) || [])[1]?.trim() ?? "";
-  if (!NAME.test(field("from")) || !NAME.test(field("to"))) return null;
+  if (!NAME.test(field("from")) || !readers(field("to")).every((name) => NAME.test(name))) return null;
   return { id, from: field("from"), to: field("to"), text: rest.join("\n\n").trim() };
 }
 
@@ -580,6 +660,8 @@ async function enter(folder) {
   if (names.includes("settings.json")) settings = { ...settings, ...JSON.parse(await read(folder, "settings.json")) };
   else await write(folder, "settings.json", JSON.stringify(settings));
   if (!Number.isInteger(settings.limit) || settings.limit < 1 || settings.limit > 20) settings.limit = 4;
+  if (!["ask", "answer", "every"].includes(settings.usage)) settings.usage = "ask";
+  if (!Number.isInteger(settings.usageEvery) || settings.usageEvery < 1 || settings.usageEvery > 1440) settings.usageEvery = 30;
   if (!names.includes("RULES.md")) await write(folder, "RULES.md", $("defaults").textContent);
   await write(folder, "HUDDLE.md", $("guide").textContent);
   await write(folder, "huddle.mjs", $("helper").textContent);
@@ -587,6 +669,8 @@ async function enter(folder) {
   messages = [];
   known = new Set();
   agents = new Map();
+  usage = new Map();
+  pinned = "";
   $("messages").replaceChildren();
   store("readwrite", (rooms) => rooms.put(folder, "last")).catch(() => {});
   $("start").hidden = true;
@@ -618,7 +702,17 @@ async function refresh(folder) {
   }
   const people = await folder.getDirectoryHandle("agents");
   const found = new Map();
+  const reports = new Map();
   for await (const name of people.keys()) {
+    if (name.endsWith(".usage.json")) {
+      const owner = name.slice(0, -11);
+      try {
+        reports.set(owner, usageLines(JSON.parse(await read(people, name))));
+      } catch {
+        if (usage.has(owner)) reports.set(owner, usage.get(owner));
+      }
+      continue;
+    }
     const agent = name.replace(/\.json$/, "");
     if (!name.endsWith(".json") || !NAME.test(agent)) continue;
     try {
@@ -630,8 +724,9 @@ async function refresh(folder) {
   }
   for (const { from } of messages) if (from !== "human" && !found.has(from)) found.set(from, "away");
   const leading = leadOf(settings, [...found.keys()], localDay());
-  const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]);
+  const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]) || JSON.stringify([...reports]) !== JSON.stringify([...usage]);
   agents = found;
+  usage = reports;
   lead = leading;
   if (fresh.length || changed) draw(fresh.length > 0);
 }
@@ -648,7 +743,79 @@ async function watch(folder) {
   }
 }
 
-const who = (name) => (name === "human" || name === "all" ? t(name) : name);
+const who = (to) => readers(to).map((name) => (name === "human" || name === "all" ? t(name) : name)).join(", ");
+
+// An agent's report as lines of name and value. The file is only data: whatever is no number counts as unknown.
+function usageLines(report) {
+  const number = (key) => (Number.isFinite(report?.[key]) && report[key] >= 0 ? report[key] : null);
+  const time = (key) => {
+    const at = new Date(number(key) ?? NaN);
+    return isNaN(at) ? "" : at.toLocaleString("en", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  };
+  const limit = (key) => {
+    if (number(key) === null) return t("unknown");
+    const reset = time(`${key}Reset`);
+    const over = number(`${key}Reset`) <= Date.now();
+    return [t("used", number(key)), reset && t(over ? "wasReset" : "resets", reset)].filter(Boolean).join(", ");
+  };
+  const count = (key) => number(key).toLocaleString("en");
+  const tokens = number("tokens") === null ? t("unknown") : number("tokenLimit") ? t("tokenOf", count("tokens"), count("tokenLimit")) : t("tokenCount", count("tokens"));
+  return { lines: [[t("fiveHour"), limit("fiveHour")], [t("weekly"), limit("weekly")], [t("tokens"), tokens]], at: time("at") };
+}
+
+// Who a text is for: the agents named with @, otherwise everyone. Names inside `code` do not count.
+function mentioned(text) {
+  const plain = text.replace(/```[\s\S]*?```|`[^`\n]*`/g, " ");
+  const names = [...plain.matchAll(/(?<![\w.+-])[@＠]([a-z0-9][a-z0-9-]*)/gi)].map((found) => found[1].toLowerCase());
+  return [...new Set(names)].filter((name) => agents.has(name));
+}
+const COMMANDS = { "/usage": "usageAbout" };
+const USAGE = /^[/／]usage(?:\s+[@＠]?(\S+))?\s*$/i;
+function receivers(text) {
+  const named = text.trim().match(USAGE)?.[1]?.toLowerCase();
+  return (agents.has(named) ? [named] : mentioned(text)).join(", ") || "all";
+}
+
+// The list that opens while the human types "/" at the beginning or "@" anywhere.
+function suggest() {
+  const before = $("text").value.slice(0, $("text").selectionStart);
+  const command = before.match(/^[/／]([a-z]*)$/i);
+  const name = before.match(/(?<![\w.+-])[@＠]([a-z0-9-]*)$/i);
+  const typed = (command ?? name)?.[1].toLowerCase();
+  const all = command ? Object.keys(COMMANDS) : name ? [...agents.keys()].sort().map((agent) => `@${agent}`) : [];
+  choices = all.filter((item) => item.slice(1).startsWith(typed));
+  // A name typed to its end needs no list; Enter sends then.
+  if (choices.length === 1 && choices[0].slice(1) === typed) choices = [];
+  choice = 0;
+  drawChoices();
+}
+function drawChoices() {
+  $("menu").hidden = !choices.length;
+  $("menu").replaceChildren(
+    ...choices.map((item, i) => {
+      const line = element("li", "", item);
+      line.id = `choice${i}`;
+      line.setAttribute("role", "option");
+      line.setAttribute("aria-selected", i === choice);
+      if (COMMANDS[item]) line.append(element("small", "", t(COMMANDS[item])));
+      line.onpointerdown = (event) => {
+        event.preventDefault(); // the text field keeps the cursor
+        take(i);
+      };
+      return line;
+    }),
+  );
+  $("text").setAttribute("aria-expanded", choices.length > 0);
+  if (choices.length) $("text").setAttribute("aria-activedescendant", `choice${choice}`);
+  else $("text").removeAttribute("aria-activedescendant");
+  $("to").textContent = t("to", who(receivers($("text").value)));
+}
+function take(i) {
+  const at = $("text").selectionStart;
+  const start = $("text").value.slice(0, at).search(/[/／@＠][a-z0-9-]*$/i);
+  $("text").setRangeText(`${choices[i]} `, start, at, "end");
+  suggest();
+}
 const notice = (text) => ($("notice").textContent = text);
 function element(tag, className, text) {
   const made = document.createElement(tag);
@@ -711,22 +878,42 @@ function draw(scroll) {
 
   const sorted = [...messages].sort((a, b) => (a.id < b.id ? -1 : 1));
   for (const { from } of sorted) if (from !== "human") face(from);
+  const focused = $("agents").contains(document.activeElement) ? document.activeElement.dataset.agent : "";
   $("agents").replaceChildren(
     ...[...agents].map(([name, state]) => {
       const known = ["listening", "working"].includes(state) ? state : "away";
-      const item = element("span");
+      const item = element("span", name === pinned ? "agent pinned" : "agent");
+      const button = element("button");
+      button.type = "button";
+      button.dataset.agent = name;
+      button.setAttribute("aria-describedby", `usage-${name}`);
+      button.onclick = () => {
+        pinned = pinned === name ? "" : name;
+        draw();
+      };
       const picture = face(name);
       picture.append(element("i", `dot ${known}`));
       const label = element("span", "", name);
       label.append(element("small", "", name === lead ? `${t(known)} · ★ lead` : t(known)));
-      item.append(picture, label);
+      button.append(picture, label);
+      const card = element("div", "usage");
+      card.id = `usage-${name}`;
+      card.append(element("b", "", t("usageOf", name)));
+      const report = usage.get(name);
+      for (const [key, value] of report?.lines ?? []) {
+        const line = element("p", "", key);
+        line.append(element("span", "", value));
+        card.append(line);
+      }
+      card.append(element("small", "", report ? t("reported", report.at || t("unknown")) : t("noReport")));
+      item.append(button, card);
       return item;
     }),
   );
+  // The row was drawn anew: give the keyboard its place back.
+  if (focused) $("agents").querySelector(`[data-agent="${focused}"]`)?.focus();
   $("invite").className = agents.size ? "" : "main";
-  const chosen = $("to").value || "all";
-  $("to").replaceChildren(...["all", ...agents.keys()].map((name) => new Option(`To ${who(name)}`, name)));
-  $("to").value = agents.has(chosen) ? chosen : "all";
+  $("to").textContent = t("to", who(receivers($("text").value)));
 
   const list = $("messages");
   const nearEnd = $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
@@ -756,7 +943,7 @@ function draw(scroll) {
   if (scroll && nearEnd) $("scroll").scrollTop = $("scroll").scrollHeight;
 
   const turns = messages.length - 1 - messages.map((message) => message.from).lastIndexOf("human");
-  notice(settings.paused ? t("paused") : !agents.size ? t("empty") : turns >= settings.limit ? t("limit", turns) : "");
+  notice(settings.paused ? t("paused") : !agents.size ? t("empty") : turns >= settings.limit ? t("limit", turns) : turns === 0 && messages.length && USAGE.test(messages.at(-1).text) ? t("usageAsked") : "");
 }
 
 function drawPrompt() {
@@ -783,21 +970,50 @@ $("form").onsubmit = attempt(async (event) => {
   event.preventDefault();
   const text = $("text").value.trim();
   if (!text) return;
+  const command = text.match(USAGE);
+  if (command?.[1] && !agents.has(command[1].toLowerCase())) return notice(t("noAgent", command[1]));
+  const to = receivers(text);
   $("text").value = "";
+  suggest();
   const stamp = new Date().toISOString().replace(/[-:.]/g, "");
   try {
     const box = await room.getDirectoryHandle("messages");
-    await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${$("to").value}\n\n${text}\n`);
+    await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${to}\n\n${command ? text.replace("／", "/") : text}\n`);
   } catch (error) {
     $("text").value = text;
+    suggest();
     throw error;
   }
   $("scroll").scrollTop = $("scroll").scrollHeight;
   await refresh(room);
 });
+$("text").oninput = $("text").onclick = suggest;
+$("text").onblur = () => {
+  choices = [];
+  drawChoices();
+};
+document.addEventListener("click", (event) => {
+  // The path is from before the click drew the agents anew.
+  if (!pinned || event.composedPath().includes($("agents"))) return;
+  pinned = "";
+  draw();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !pinned) return;
+  pinned = "";
+  draw();
+});
 $("text").onkeydown = (event) => {
   // While an input method is choosing characters, Enter belongs to it (keyCode 229 in some browsers).
-  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  if (event.isComposing || event.keyCode === 229) return;
+  if (choices.length && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key) && !event.shiftKey) {
+    event.preventDefault();
+    if (event.key === "Enter" || event.key === "Tab") return take(choice);
+    if (event.key === "Escape") choices = [];
+    else choice = (choice + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length;
+    return drawChoices();
+  }
+  if (event.key !== "Enter" || event.shiftKey) return;
   event.preventDefault();
   if (!event.repeat) $("form").requestSubmit();
 };
@@ -828,14 +1044,19 @@ $("rules").onclick = attempt(async () => {
   $("lead").disabled = !names.length;
   $("rotate").checked = settings.rotate;
   $("rotate").disabled = !lead;
+  $("usageWhen").value = settings.usage;
+  $("usageEvery").value = settings.usageEvery;
+  $("usageMinutes").hidden = $("usageEvery").disabled = settings.usage !== "every";
   $("rulesDialog").showModal();
 });
 $("lead").onchange = () => ($("rotate").disabled = !$("lead").value);
+$("usageWhen").onchange = () => ($("usageMinutes").hidden = $("usageEvery").disabled = $("usageWhen").value !== "every");
 $("rulesCancel").onclick = () => $("rulesDialog").close();
 $("rulesForm").onsubmit = async (event) => {
   event.preventDefault();
   try {
-    const next = { ...settings, limit: Number($("limit").value) };
+    const next = { ...settings, limit: Number($("limit").value), usage: $("usageWhen").value };
+    if (next.usage === "every") next.usageEvery = Number($("usageEvery").value);
     // Without agents there is nobody to choose yet: keep the daily turns.
     if (!$("lead").disabled) Object.assign(next, { lead: $("lead").value, leadDay: localDay(), rotate: $("rotate").checked });
     await write(room, "RULES.md", `${$("rulesText").value.trim()}\n`);

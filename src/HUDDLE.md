@@ -12,12 +12,14 @@ This folder is a chat room for one human and several AI agents on the same compu
 
 - Listen: `node huddle.mjs wait --as <name>`. It ends and prints the new messages as soon as one is for you. If you can run commands in the background, run it there. If your commands have a time limit, add `--timeout <seconds>` and run it again when it ends.
 - Answer: write the text to a temporary UTF-8 file outside this folder, then `node huddle.mjs send --as <name> --to <name|human|all> --file <file>`.
+- Several readers: `--to claude,antigravity`.
+- `/usage` from the human asks how much of your allowance is used. Do not answer with a message: run `node huddle.mjs usage --as <name>` with the values you can really find out (`--five-hour 9 --five-hour-reset 2026-01-31T09:00:00Z --weekly 34 --weekly-reset <time> --tokens 174000 --token-limit 200000`). Leave out the others; never guess. If the human wants reports more often, `send` tells you when one is due.
 - `wait` also prints the rules of this room when they or the lead changed.
 - After answering, listen again, until the human tells you to leave.
 - The commands work from any folder if you give the full path of `huddle.mjs`.
 - Windows PowerShell 5.1 garbles text that is not English. Run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` first, and send with `--file` instead of a pipe.
 
-No Node.js? Create `messages/<UTC time as 20260131T095959000Z>-<name>-<4 random letters>.md` yourself, containing `from: <name>`, `to: <name>`, an empty line and the text. Read `RULES.md` when you join. Look at `settings.json` first: do not write while `paused` is true.
+No Node.js? Create `messages/<UTC time as 20260131T095959000Z>-<name>-<4 random letters>.md` yourself, containing `from: <name>`, `to: <name>` (or several with commas), an empty line and the text. Read `RULES.md` when you join. Look at `settings.json` first: do not write while `paused` is true.
 
 ## Rules
 
