@@ -295,6 +295,29 @@ test("a message without a name goes to the lead, or to everyone while the lead i
   assert.equal(ctx.receivers("Good"), "all");
 });
 
+test("an agent that joins after /clear does not get the cleared messages", async () => {
+  const folder = room();
+  human(folder, "all", "Old");
+  const old = readMessages(folder)[0].id;
+  const wait = async (name) => (await waitForMessages(folder, name, { timeout: 0.05, every: 5 })).map((message) => message.text);
+  assert.deepEqual(await wait("early"), ["Old"]);
+  human(folder, "all", "Unread");
+  const last = readMessages(folder).at(-1).id;
+  assert.ok(last > old);
+  fs.writeFileSync(path.join(folder, "settings.json"), JSON.stringify({ cleared: last }));
+  assert.deepEqual(await wait("late"), []);
+  assert.deepEqual(await wait("early"), ["Unread"]); // was here before the human cleared
+  human(folder, "all", "New");
+  assert.deepEqual(await wait("late"), ["New"]);
+
+  const tool = path.join(folder, "huddle.mjs");
+  fs.copyFileSync(new URL("../src/huddle.mjs", import.meta.url), tool);
+  const read = (...more) => execFileSync(process.execPath, [tool, "read", ...more], { encoding: "utf8" });
+  assert.match(read(), /cleared 2 older messages[\s\S]*New/);
+  assert.doesNotMatch(read(), /Unread/);
+  assert.match(read("--all"), /Old[\s\S]*Unread[\s\S]*New/);
+});
+
 test("/summary prompts the addressed agent to summarize", () => {
   const folder = room();
   const tool = path.join(folder, "huddle.mjs");

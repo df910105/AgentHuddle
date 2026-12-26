@@ -412,7 +412,7 @@ function element(tag, className, text) {
 const colours = new Map();
 function face(name) {
   if (!colours.has(name)) colours.set(name, colours.size % 6);
-  const made = element("span", `face c${colours.get(name)}`, name[0].toUpperCase());
+  const made = element("span", `face c${colours.get(name)}`, name.split("-").filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join(""));
   made.setAttribute("aria-hidden", "true");
   return made;
 }
@@ -460,6 +460,14 @@ async function setCleared(cleared) {
 }
 
 const nearEnd = () => $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
+// Takes as much away from the header as one line needs. It measures, because names and the number of agents differ.
+function fitHeader() {
+  const header = document.querySelector("header");
+  for (const fit of ["0", "1", "2", "3", "4"]) {
+    header.dataset.fit = fit;
+    if (header.clientHeight < 80) return;
+  }
+}
 // The way back to the newest message shows only while the human reads further up.
 const drawLatest = () => ($("latest").hidden = !room || nearEnd());
 
@@ -470,8 +478,9 @@ function draw(scroll) {
   $("pause").lastElementChild.textContent = t(settings.paused ? "resume" : "pause");
   $("pause").title = t(settings.paused ? "resumeHint" : "pauseHint");
   $("pause").classList.toggle("paused", settings.paused);
+  for (const id of ["invite", "rules"]) $(id).title = $(id).textContent.trim();
   if (previous) $("again").textContent = t("again", previous.name);
-  if (!room) return;
+  if (!room) return fitHeader();
 
   const sorted = [...messages].sort((a, b) => (a.id < b.id ? -1 : 1));
   for (const { from } of sorted) if (from !== "human") face(from);
@@ -493,14 +502,17 @@ function draw(scroll) {
       picture.append(element("i", `dot ${known}`));
       const label = element("span", "", name);
       if (name === lead) {
+        picture.classList.add("leads");
         const star = element("span", "star", "★");
         star.setAttribute("aria-hidden", "true");
         label.prepend(star);
       }
-      label.append(element("small", "", name === lead ? `${t(known)} · lead` : t(known)));
+      const about = name === lead ? `${t(known)} · lead` : t(known);
+      label.append(element("small", "", about));
       button.append(picture, label);
       const card = element("div", "usage");
       card.id = `usage-${name}`;
+      card.append(element("p", "state", `${name}: ${about}`));
       card.append(element("b", "", t("usageOf", name)));
       const report = usage.get(name);
       for (const [key, value] of report?.lines ?? []) {
@@ -516,6 +528,7 @@ function draw(scroll) {
   // The row was drawn anew: give the keyboard its place back.
   if (focused) $("agents").querySelector(`[data-agent="${focused}"]`)?.focus();
   $("invite").className = agents.size ? "" : "main";
+  fitHeader();
   $("to").textContent = targetLabel($("text").value);
 
   const list = $("messages");
@@ -910,6 +923,7 @@ $("latest").onclick = () => {
 };
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
+addEventListener("resize", fitHeader);
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));
 $("replay").onclick = $("scene").onclick = () => {

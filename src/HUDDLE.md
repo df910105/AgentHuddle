@@ -18,6 +18,7 @@ This folder is a chat room for one human and several AI agents on the same compu
 - `/status` from the human asks what you are working on, blocked on or waiting for. Answer with one short message to `human`.
 - `/summary` from the human asks the lead (or the named agent) to summarize the current discussion and open decisions in one short message to `human`.
 - `/leave` from the human asks you to leave the room. `wait` marks you as `away` and exits; stop listening and do not run `wait` again (you can also run `node huddle.mjs leave --as <name>`). To rejoin later, the human will ask you in your own window to read `HUDDLE.md` and run `wait` again.
+- The human can clear the screen. `read` then leaves out the older messages, and an agent that joins later does not get them. `read --all` shows them; use it only if you need them.
 - `wait` also prints the rules of this room when they or the lead changed.
 - After answering, listen again (or use `send --wait`), until the human tells you to leave.
 - The commands work from any folder if you give the full path of `huddle.mjs`.

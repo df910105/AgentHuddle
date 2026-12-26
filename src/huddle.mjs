@@ -3,7 +3,7 @@
 //   node huddle.mjs send --as <name> --to <name|human|all> --file <text file> [--wait]   (or pipe the text in)
 //   node huddle.mjs usage --as <name> [--five-hour <percent>] [--weekly <percent>] [--tokens <count>] ...
 //   node huddle.mjs leave --as <name>
-//   node huddle.mjs read [--last <count>]
+//   node huddle.mjs read [--last <count>] [--all]
 //   node huddle.mjs rules
 import fs from "node:fs";
 import path from "node:path";
@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 const MAX_TEXT = 20000;
 const MAX_RULES = 4000;
-const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30 };
+const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30, cleared: "" };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -82,6 +82,7 @@ export function settings(room) {
   if (!Number.isInteger(found.limit) || found.limit < 1 || found.limit > 20) found.limit = DEFAULTS.limit;
   if (!["ask", "answer", "every"].includes(found.usage)) found.usage = DEFAULTS.usage;
   if (!Number.isInteger(found.usageEvery) || found.usageEvery < 1 || found.usageEvery > 1440) found.usageEvery = DEFAULTS.usageEvery;
+  if (typeof found.cleared !== "string") found.cleared = DEFAULTS.cleared; // the last message that /clear hid
   return found;
 }
 
@@ -220,9 +221,11 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
   const prior = readJson(presence, null);
   const rejoining = !prior || Boolean(prior.left) || (prior.state !== "working" && Date.now() - (prior.at ?? 0) > 20000);
   if (rejoining) {
-    const existingLeaves = readMessages(room).filter((message) => asksLeave(message)).map((message) => message.id);
-    if (existingLeaves.length) {
-      const merged = [...new Set([...readJson(seenFile, []), ...existingLeaves])];
+    // An agent that joins for the first time does not get what the human cleared from the screen.
+    const cleared = fs.existsSync(seenFile) ? "" : settings(room).cleared;
+    const skipped = readMessages(room).filter((message) => asksLeave(message) || message.id <= cleared).map((message) => message.id);
+    if (skipped.length) {
+      const merged = [...new Set([...readJson(seenFile, []), ...skipped])];
       try {
         writeWhole(seenFile, JSON.stringify(merged));
       } catch {
@@ -303,11 +306,14 @@ async function main([command, ...rest]) {
     leaveRoom(room, option("as"));
     console.log("Marked as away. Stop listening until the human asks you to rejoin.");
   } else if (command === "read") {
-    console.log(readMessages(room).slice(-Number(option("last") ?? 20)).map(show).join("\n"));
+    const messages = readMessages(room);
+    const kept = rest.includes("--all") ? messages : messages.filter((message) => message.id > settings(room).cleared);
+    if (kept.length < messages.length) console.log(`The human cleared ${messages.length - kept.length} older messages from the screen. Add --all only if you need them.\n`);
+    console.log(kept.slice(-Number(option("last") ?? 20)).map(show).join("\n"));
   } else if (command === "rules") {
     console.log(roomRules(room));
   } else {
-    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> [--wait] | usage --as <name> ... | leave --as <name> | read [--last <count>] | rules");
+    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> [--wait] | usage --as <name> ... | leave --as <name> | read [--last <count>] [--all] | rules");
   }
 }
 

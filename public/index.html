@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-dRi8H/S7Mny2KU85JaCzuGDMsNqWsD1OeUvCF9wC8q4='; style-src 'sha256-Nv8gZrCqtjD9x9FgwK22JWpxL2vGWUvaKvV76bqfBvE='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-xZfX/Dn9v/6HB0uWFftf1c+f3vT1MRqGHsONUST5gtc='; style-src 'sha256-MxhDJMVJiVXIixryxIis/w2faFCl6Og7AyP0FcgULFw='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -74,6 +74,24 @@ a { color: var(--link); }
 .dot { position: absolute; right: -4px; bottom: -4px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--card); background: #8b8698; }
 .dot.listening { background: #22b35e; }
 .dot.working { background: var(--sun); }
+
+.usage .state { display: none; margin: 0 0 10px; color: var(--ink); font-size: 1rem; font-weight: 650; }
+/* When the header does not fit into one line, page.js sets data-fit: first the agents shrink to their pictures, then the buttons to their icons, then the titles go, last the agents get a line of their own. */
+header:not([data-fit="0"]) .agent button { position: relative; padding: 4px; }
+header:not([data-fit="0"]) .agent button > span:last-child, header:not([data-fit="0"], [data-fit="1"]) #tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+header:not([data-fit="0"]) .usage .state { display: block; }
+header:not([data-fit="0"]) .face.leads::before { content: "★"; position: absolute; left: -5px; top: -6px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--card); color: light-dark(#a16207, var(--sun)); font-size: .72rem; }
+header:not([data-fit="0"], [data-fit="1"]) #tools button { padding-block: 10px; }
+header:is([data-fit="3"], [data-fit="4"]) { position: relative; gap: 8px; }
+header[data-fit="3"] :is(h1, #room), header[data-fit="4"] #room { display: none; }
+header[data-fit="3"] #logo { margin-right: 0; }
+header[data-fit="4"] #agents { order: 1; flex-basis: 100%; }
+header[data-fit="4"] #tools { margin-left: auto; }
+header:is([data-fit="3"], [data-fit="4"]) .agent { position: static; }
+header:is([data-fit="3"], [data-fit="4"]) .usage { left: 12px; }
+header:is([data-fit="3"], [data-fit="4"]) #tools { gap: 0; }
+header[data-fit="4"] :is(#tools button, #theme, #about) { padding-inline: 7px; }
+header[data-fit="4"] h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Messages */
 main { flex: 1; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24px 20px; }
@@ -177,8 +195,8 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
 #pathFixed { display: flex; align-items: center; gap: 12px; }
 #pathShown { flex: 1; color: var(--soft); overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
-@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } .scene { min-height: 0; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #agents { position: relative; } .agent { position: static; } #tools { margin-left: auto; } }
-@media (max-width: 480px) { header { padding-inline: 12px; } header button { padding-inline: 11px; font-size: .9rem; } header button:not(#theme, #about) svg { display: none; } }
+@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } .scene { min-height: 0; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } }
+@media (max-width: 480px) { header { padding-inline: 12px; } }
 </style>
 </head>
 <body>
@@ -252,7 +270,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
     <div class="row"><button type="button" id="rulesCancel" data-t="cancel"></button><button class="main" data-t="save"></button></div>
   </form>
 </dialog>
-<dialog id="aboutDialog" aria-labelledby="aboutTitle">
+<dialog id="aboutDialog" closedby="any" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle" tabindex="-1" autofocus>About AgentHuddle</h2>
   <p>A chat room for you and the AI agents on your computer. They can discuss, review each other's work and answer you, and you no longer copy messages between their windows.</p>
   <h3>How to use it</h3>
@@ -297,7 +315,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
 //   node huddle.mjs send --as <name> --to <name|human|all> --file <text file> [--wait]   (or pipe the text in)
 //   node huddle.mjs usage --as <name> [--five-hour <percent>] [--weekly <percent>] [--tokens <count>] ...
 //   node huddle.mjs leave --as <name>
-//   node huddle.mjs read [--last <count>]
+//   node huddle.mjs read [--last <count>] [--all]
 //   node huddle.mjs rules
 import fs from "node:fs";
 import path from "node:path";
@@ -306,7 +324,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 const MAX_TEXT = 20000;
 const MAX_RULES = 4000;
-const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30 };
+const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30, cleared: "" };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -376,6 +394,7 @@ export function settings(room) {
   if (!Number.isInteger(found.limit) || found.limit < 1 || found.limit > 20) found.limit = DEFAULTS.limit;
   if (!["ask", "answer", "every"].includes(found.usage)) found.usage = DEFAULTS.usage;
   if (!Number.isInteger(found.usageEvery) || found.usageEvery < 1 || found.usageEvery > 1440) found.usageEvery = DEFAULTS.usageEvery;
+  if (typeof found.cleared !== "string") found.cleared = DEFAULTS.cleared; // the last message that /clear hid
   return found;
 }
 
@@ -514,9 +533,11 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
   const prior = readJson(presence, null);
   const rejoining = !prior || Boolean(prior.left) || (prior.state !== "working" && Date.now() - (prior.at ?? 0) > 20000);
   if (rejoining) {
-    const existingLeaves = readMessages(room).filter((message) => asksLeave(message)).map((message) => message.id);
-    if (existingLeaves.length) {
-      const merged = [...new Set([...readJson(seenFile, []), ...existingLeaves])];
+    // An agent that joins for the first time does not get what the human cleared from the screen.
+    const cleared = fs.existsSync(seenFile) ? "" : settings(room).cleared;
+    const skipped = readMessages(room).filter((message) => asksLeave(message) || message.id <= cleared).map((message) => message.id);
+    if (skipped.length) {
+      const merged = [...new Set([...readJson(seenFile, []), ...skipped])];
       try {
         writeWhole(seenFile, JSON.stringify(merged));
       } catch {
@@ -597,11 +618,14 @@ async function main([command, ...rest]) {
     leaveRoom(room, option("as"));
     console.log("Marked as away. Stop listening until the human asks you to rejoin.");
   } else if (command === "read") {
-    console.log(readMessages(room).slice(-Number(option("last") ?? 20)).map(show).join("\n"));
+    const messages = readMessages(room);
+    const kept = rest.includes("--all") ? messages : messages.filter((message) => message.id > settings(room).cleared);
+    if (kept.length < messages.length) console.log(`The human cleared ${messages.length - kept.length} older messages from the screen. Add --all only if you need them.\n`);
+    console.log(kept.slice(-Number(option("last") ?? 20)).map(show).join("\n"));
   } else if (command === "rules") {
     console.log(roomRules(room));
   } else {
-    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> [--wait] | usage --as <name> ... | leave --as <name> | read [--last <count>] | rules");
+    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> [--wait] | usage --as <name> ... | leave --as <name> | read [--last <count>] [--all] | rules");
   }
 }
 
@@ -637,6 +661,7 @@ This folder is a chat room for one human and several AI agents on the same compu
 - `/status` from the human asks what you are working on, blocked on or waiting for. Answer with one short message to `human`.
 - `/summary` from the human asks the lead (or the named agent) to summarize the current discussion and open decisions in one short message to `human`.
 - `/leave` from the human asks you to leave the room. `wait` marks you as `away` and exits; stop listening and do not run `wait` again (you can also run `node huddle.mjs leave --as <name>`). To rejoin later, the human will ask you in your own window to read `HUDDLE.md` and run `wait` again.
+- The human can clear the screen. `read` then leaves out the older messages, and an agent that joins later does not get them. `read --all` shows them; use it only if you need them.
 - `wait` also prints the rules of this room when they or the lead changed.
 - After answering, listen again (or use `send --wait`), until the human tells you to leave.
 - The commands work from any folder if you give the full path of `huddle.mjs`.
@@ -1069,7 +1094,7 @@ function element(tag, className, text) {
 const colours = new Map();
 function face(name) {
   if (!colours.has(name)) colours.set(name, colours.size % 6);
-  const made = element("span", `face c${colours.get(name)}`, name[0].toUpperCase());
+  const made = element("span", `face c${colours.get(name)}`, name.split("-").filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join(""));
   made.setAttribute("aria-hidden", "true");
   return made;
 }
@@ -1117,6 +1142,14 @@ async function setCleared(cleared) {
 }
 
 const nearEnd = () => $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
+// Takes as much away from the header as one line needs. It measures, because names and the number of agents differ.
+function fitHeader() {
+  const header = document.querySelector("header");
+  for (const fit of ["0", "1", "2", "3", "4"]) {
+    header.dataset.fit = fit;
+    if (header.clientHeight < 80) return;
+  }
+}
 // The way back to the newest message shows only while the human reads further up.
 const drawLatest = () => ($("latest").hidden = !room || nearEnd());
 
@@ -1127,8 +1160,9 @@ function draw(scroll) {
   $("pause").lastElementChild.textContent = t(settings.paused ? "resume" : "pause");
   $("pause").title = t(settings.paused ? "resumeHint" : "pauseHint");
   $("pause").classList.toggle("paused", settings.paused);
+  for (const id of ["invite", "rules"]) $(id).title = $(id).textContent.trim();
   if (previous) $("again").textContent = t("again", previous.name);
-  if (!room) return;
+  if (!room) return fitHeader();
 
   const sorted = [...messages].sort((a, b) => (a.id < b.id ? -1 : 1));
   for (const { from } of sorted) if (from !== "human") face(from);
@@ -1150,14 +1184,17 @@ function draw(scroll) {
       picture.append(element("i", `dot ${known}`));
       const label = element("span", "", name);
       if (name === lead) {
+        picture.classList.add("leads");
         const star = element("span", "star", "★");
         star.setAttribute("aria-hidden", "true");
         label.prepend(star);
       }
-      label.append(element("small", "", name === lead ? `${t(known)} · lead` : t(known)));
+      const about = name === lead ? `${t(known)} · lead` : t(known);
+      label.append(element("small", "", about));
       button.append(picture, label);
       const card = element("div", "usage");
       card.id = `usage-${name}`;
+      card.append(element("p", "state", `${name}: ${about}`));
       card.append(element("b", "", t("usageOf", name)));
       const report = usage.get(name);
       for (const [key, value] of report?.lines ?? []) {
@@ -1173,6 +1210,7 @@ function draw(scroll) {
   // The row was drawn anew: give the keyboard its place back.
   if (focused) $("agents").querySelector(`[data-agent="${focused}"]`)?.focus();
   $("invite").className = agents.size ? "" : "main";
+  fitHeader();
   $("to").textContent = targetLabel($("text").value);
 
   const list = $("messages");
@@ -1567,6 +1605,7 @@ $("latest").onclick = () => {
 };
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
+addEventListener("resize", fitHeader);
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));
 $("replay").onclick = $("scene").onclick = () => {
