@@ -1071,6 +1071,31 @@ $("latest").onclick = () => {
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
 addEventListener("resize", fitHeader);
+// The first page's icon watches the pointer for one blink's time, then looks ahead until the next blink.
+const gazes = [...document.querySelectorAll("#mascot .gaze")].map((gaze, i) => ({ gaze, x: i ? 42 : 22, y: 26 }));
+let pointer = null;
+let watching = true;
+function look() {
+  const box = $("mascot").getBoundingClientRect();
+  for (const { gaze, x, y } of gazes) {
+    const dx = watching && pointer ? pointer.clientX - box.left - (x / 64) * box.width : 0;
+    const dy = watching && pointer ? pointer.clientY - box.top - (y / 64) * box.height : 0;
+    const far = Math.hypot(dx, dy);
+    const reach = far ? Math.min(2.8, far / 40) / far : 0;
+    gaze.setAttribute("transform", `translate(${dx * reach} ${dy * reach})`);
+  }
+}
+document.addEventListener("pointermove", (event) => {
+  if ($("start").hidden || calm.matches) return;
+  pointer = event;
+  look();
+});
+// A round of the blink starts with the eyes shut: the moment to turn them.
+$("mascot").addEventListener("animationiteration", (event) => {
+  if (event.animationName !== "blink" || event.target !== gazes[0].gaze.firstElementChild) return;
+  watching = !watching;
+  look();
+});
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));
 $("replay").onclick = $("scene").onclick = () => {
