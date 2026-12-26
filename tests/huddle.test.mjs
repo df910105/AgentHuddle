@@ -259,6 +259,42 @@ test("readMessages tolerates EPERM/EACCES/EBUSY and seen.json keeps transiently 
   assert.equal((await waitForMessages(folder, "a", { timeout: 0.05, every: 10 })).length, 0);
 });
 
+test("send --wait answers and listens in one step", async () => {
+  const folder = room();
+  const tool = path.join(folder, "huddle.mjs");
+  fs.copyFileSync(new URL("../src/huddle.mjs", import.meta.url), tool);
+  const agent = spawn(process.execPath, [tool, "send", "--as", "a", "--to", "human", "--wait", "--timeout", "20"]);
+  let heard = "";
+  agent.stdout.on("data", (chunk) => (heard += chunk));
+  const ended = new Promise((done) => agent.on("close", done));
+  agent.stdin.end("Done.");
+  while (!heard.includes("Sent ")) await new Promise((done) => setTimeout(done, 20));
+  human(folder, "a", "Thanks, next one");
+  assert.equal(await ended, 0);
+  assert.match(heard, /human -> a[\s\S]*Thanks, next one/);
+  // A refused message must not start listening.
+  fs.writeFileSync(path.join(folder, "settings.json"), JSON.stringify({ paused: true }));
+  assert.throws(() => execFileSync(process.execPath, [tool, "send", "--as", "a", "--to", "human", "--wait"], { input: "x", stdio: "pipe", timeout: 10000 }), /paused/);
+});
+
+test("a message without a name goes to the lead, or to everyone while the lead is away", () => {
+  const pageSrc = fs.readFileSync(new URL("../src/page.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const start = pageSrc.indexOf("function atNames(");
+  const ctx = { agents: new Map([["claude", "listening"], ["antigravity", "working"], ["old", "away"]]), lead: "claude" };
+  vm.runInNewContext(`${pageSrc.slice(start, pageSrc.indexOf("function targetLabel(", start))}\nthis.receivers = receivers;`, ctx);
+  assert.equal(ctx.receivers("Good"), "claude");
+  assert.equal(ctx.receivers("@antigravity please check"), "antigravity");
+  assert.equal(ctx.receivers("@claude and @antigravity"), "claude, antigravity");
+  assert.equal(ctx.receivers("What do you think, @all?"), "all");
+  assert.equal(ctx.receivers("The code `@all` and me@all.example"), "claude");
+  assert.equal(ctx.receivers("/status"), "all");
+  assert.equal(ctx.receivers("/usage @all"), "all");
+  ctx.lead = "old";
+  assert.equal(ctx.receivers("Good"), "all");
+  ctx.lead = "";
+  assert.equal(ctx.receivers("Good"), "all");
+});
+
 test("/summary prompts the addressed agent to summarize", () => {
   const folder = room();
   const tool = path.join(folder, "huddle.mjs");
@@ -376,7 +412,7 @@ test("/archive copies raw bytes, moves only confirmed files, keeps mutated files
 
 test("malformed slash commands never fall through and /summary requires a lead unless an agent is mentioned", () => {
   const pageSrc = fs.readFileSync(new URL("../src/page.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const start = pageSrc.indexOf("function mentioned(");
+  const start = pageSrc.indexOf("function atNames(");
   const end = pageSrc.indexOf("function receivers(", start);
   assert.ok(start >= 0 && end > start);
   const ctx = { agents: new Map([["claude", "listening"], ["antigravity", "listening"]]), lead: "claude" };

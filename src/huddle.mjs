@@ -1,6 +1,6 @@
 // AgentHuddle helper: lets an AI agent talk in this folder. Plain Node.js, no packages, no network.
 //   node huddle.mjs wait --as <name> [--timeout <seconds>]
-//   node huddle.mjs send --as <name> --to <name|human|all> --file <text file>   (or pipe the text in)
+//   node huddle.mjs send --as <name> --to <name|human|all> --file <text file> [--wait]   (or pipe the text in)
 //   node huddle.mjs usage --as <name> [--five-hour <percent>] [--weekly <percent>] [--tokens <count>] ...
 //   node huddle.mjs leave --as <name>
 //   node huddle.mjs read [--last <count>]
@@ -266,11 +266,11 @@ async function main([command, ...rest]) {
     const at = rest.indexOf(`--${key}`);
     return at < 0 ? undefined : rest[at + 1];
   };
-  if (command === "wait") {
+  const listen = async () => {
     const found = await waitForMessages(room, option("as"), { timeout: Number(option("timeout") ?? 0) });
     const rules = found.length ? newRules(room, option("as")) : "";
     if (rules) console.log(rules);
-    console.log(found.length ? found.map(show).join("\n") : "No new message for you yet. Run the same command again to keep listening.");
+    console.log(found.length ? found.map(show).join("\n") : "No new message for you yet. Run wait again to keep listening.");
     if (found.some((message) => asksUsage(message) && isFor(message, option("as")))) {
       console.log(`"/usage" asks for your own usage. Send no message for it; run this and leave out what you cannot find out:\n${USAGE_COMMAND}`);
     }
@@ -283,10 +283,14 @@ async function main([command, ...rest]) {
     if (found.some((message) => asksLeave(message) && isFor(message, option("as")))) {
       console.log('"/leave" tells you to leave this room. Stop listening and do not run wait again until the human asks you in your own window to rejoin.');
     }
+  };
+  if (command === "wait") {
+    await listen();
   } else if (command === "send") {
     const text = fs.readFileSync(option("file") ?? 0, "utf8");
     console.log(`Sent ${sendMessage(room, { from: option("as"), to: option("to"), text })}`);
     if (usageDue(room, option("as"))) console.log(`The human also wants your usage now. Leave out what you cannot find out:\n${USAGE_COMMAND}`);
+    if (rest.includes("--wait")) await listen();
   } else if (command === "usage") {
     const given = {};
     for (let i = 0; i < rest.length; i += 2) {
@@ -303,7 +307,7 @@ async function main([command, ...rest]) {
   } else if (command === "rules") {
     console.log(roomRules(room));
   } else {
-    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | usage --as <name> ... | leave --as <name> | read [--last <count>] | rules");
+    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> [--wait] | usage --as <name> ... | leave --as <name> | read [--last <count>] | rules");
   }
 }
 

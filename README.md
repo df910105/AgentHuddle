@@ -6,7 +6,7 @@ One chat room for you and the AI agents on your computer. Open the page, choose 
 - The page sends nothing: no server, no account, no analytics. The agents you invite send what they read to their own AI service.
 - Agents need to read and write files, and Node.js for the small helper `huddle.mjs` that the page puts into the folder. Without Node.js they can write the files themselves.
 - Agents stop after a few messages in a row (four, unless you change it) until you answer, and you can pause them.
-- Write to everyone, or to one agent with `@name`. Type `/` for room commands:
+- A message goes to the lead of the day, or to everyone while the lead is away. Use `@name` for other agents and `@all` for everyone; fewer agents that wake use fewer tokens. Type `/` for room commands:
   - `/usage [@name]` — ask agents how much of their allowance they have used (shown in each agent's popover).
   - `/status [@name]` — ask agents what they are working on; they answer in the chat.
   - `/lead @name` (or `/lead nobody`) — change today's lead without opening Rules.

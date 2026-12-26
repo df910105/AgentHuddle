@@ -4,7 +4,7 @@ const TEXT = {
   intro: "Claude, Antigravity and other agents on your computer can discuss, review each other's work and answer you here.",
   step1: "Choose a new, empty folder. It becomes the chat room. The browser refuses Documents, Desktop, Downloads and your user folder themselves (“contains system files”), so make a folder inside one of them.",
   step2: "Copy the invitation and paste it to each agent.",
-  step3: "Write to everyone, or to one of them with @name.",
+  step3: "Write your message. It goes to the lead of the day; use @name for another agent, or @all for everyone.",
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
@@ -15,7 +15,7 @@ const TEXT = {
   pathOther: "This is not the full path of “{0}”, the folder you opened.",
   paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
-  all: "everyone", human: "You", placeholder: "Write to everyone, or type @ for one agent and / for commands. Shift+Enter starts a new line.",
+  all: "everyone", human: "You", placeholder: "Write a message, or type @ for agents and / for commands. Shift+Enter starts a new line.",
   listening: "listening", working: "working", away: "away",
   notEmpty: "This folder already has other files in it. Choose an empty folder.",
   failed: "That did not work: {0}", paused: "Paused. The agents cannot send messages.",
@@ -53,7 +53,7 @@ const TEXT = {
   archiveHidden: "{0} of them are hidden by /clear.",
   cleared: "Screen cleared. All messages are kept.", clearEmpty: "There is nothing to clear.", earlier: "Show earlier messages ({0})",
   helpTitle: "Commands",
-  helpMention: "Type @name anywhere to address one or more agents, or leave it out to write to everyone.",
+  helpMention: "Type @name anywhere to address one or more agents, or @all for everyone. Without a name, the message goes to today's lead, or to everyone if the lead is not there.",
   usageOf: "Usage of {0}", fiveHour: "5-hour limit", weekly: "Weekly limit", tokens: "This conversation", unknown: "Not available",
   used: "{0}% used", resets: "resets {0}", wasReset: "old number, reset {0}", tokenCount: "{0} tokens", tokenOf: "{0} of {1} tokens",
   reported: "Reported {0}", noReport: "No report yet. Write /usage to ask.",
@@ -274,11 +274,20 @@ function usageLines(report) {
   return { lines: [[t("fiveHour"), limit("fiveHour")], [t("weekly"), limit("weekly")], [t("tokens"), tokens]], at: time("at") };
 }
 
-// Who a text is for: the agents named with @, otherwise everyone. Names inside `code` do not count.
-function mentioned(text, agentMap = agents) {
+// The agents named with @. Names inside `code` do not count.
+function atNames(text) {
   const plain = text.replace(/```[\s\S]*?```|`[^`\n]*`/g, " ");
-  const names = [...plain.matchAll(/(?<![\w.+-])[@＠]([a-z0-9][a-z0-9-]*)/gi)].map((found) => found[1].toLowerCase());
-  return [...new Set(names)].filter((name) => agentMap.has(name));
+  return [...plain.matchAll(/(?<![\w.+-])[@＠]([a-z0-9][a-z0-9-]*)/gi)].map((found) => found[1].toLowerCase());
+}
+function mentioned(text, agentMap = agents) {
+  return [...new Set(atNames(text))].filter((name) => agentMap.has(name));
+}
+// Who a message is for. Without a name only the lead wakes, because every agent that wakes costs tokens.
+function addressed(text, agentMap = agents, currentLead = lead) {
+  if (atNames(text).includes("all")) return "all";
+  const named = mentioned(text, agentMap);
+  if (named.length) return named.join(", ");
+  return ["listening", "working"].includes(agentMap.get(currentLead)) ? currentLead : "all";
 }
 const COMMANDS = {
   "/usage": "usageAbout",
@@ -320,6 +329,7 @@ function parseSlash(text, agentMap = agents, currentLead = lead) {
     for (const token of arg.split(/[\s,]+/).filter(Boolean)) {
       const raw = token.replace(/^[@＠]/, "");
       const name = raw.toLowerCase();
+      if (name === "all") return { cmd, to: "all" };
       if (!agentMap.has(name)) return { cmd, error: ["noAgent", raw] };
       if (!targets.includes(name)) targets.push(name);
     }
@@ -337,7 +347,7 @@ function parseSlash(text, agentMap = agents, currentLead = lead) {
 function receivers(text) {
   const parsed = parseSlash(text);
   if (parsed) return parsed.to ?? "";
-  return mentioned(text).join(", ") || "all";
+  return addressed(text);
 }
 function targetLabel(text) {
   const parsed = parseSlash(text);
@@ -352,7 +362,7 @@ function suggest() {
   const command = before.match(/^[/／]([a-z]*)$/i);
   const name = before.match(/(?<![\w.+-])[@＠]([a-z0-9-]*)$/i);
   const typed = (command ?? name)?.[1].toLowerCase();
-  const all = command ? Object.keys(COMMANDS) : name ? [...agents.keys()].sort().map((agent) => `@${agent}`) : [];
+  const all = command ? Object.keys(COMMANDS) : name ? [...[...agents.keys()].sort(), ...(agents.size > 1 ? ["all"] : [])].map((agent) => `@${agent}`) : [];
   choices = all.filter((item) => item.slice(1).startsWith(typed));
   // A name typed to its end needs no list; Enter sends then.
   if (choices.length === 1 && choices[0].slice(1) === typed) choices = [];
