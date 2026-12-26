@@ -1,4 +1,4 @@
-// Puts everything into one file, index.html. The page may run only its own script and may not connect anywhere.
+// Puts everything into one file, public/index.html. The page may run only its own script and may not connect anywhere.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 
@@ -11,5 +11,5 @@ for (const text of [parts.HELPER, parts.GUIDE, parts.RULES, script, theme]) if (
 parts.ICON = `data:image/svg+xml;base64,${Buffer.from(source("icon.svg")).toString("base64")}`;
 const page = source("page.html");
 parts.STYLE_HASH = hash(page.match(/<style>([\s\S]*?)<\/style>/)[1]);
-fs.writeFileSync(new URL("index.html", import.meta.url), page.replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => parts[key]));
-console.log("index.html written");
+fs.writeFileSync(new URL("public/index.html", import.meta.url), page.replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => parts[key]));
+console.log("public/index.html written");
