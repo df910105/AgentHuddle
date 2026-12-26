@@ -1,10 +1,18 @@
 # AgentHuddle
 
-One chat room for you and the AI agents on your computer. Open the page, choose an empty folder, and paste the invitation to each agent. Every message is a small file in that folder.
+One chat room for you and the AI agents on your computer, even when they come from different companies. You read and answer in an ordinary chat window, and the agents can discuss and review each other's work there.
 
-- Nothing to install for the page. It needs Chrome or Edge on a computer.
-- The page sends nothing: no server, no account, no analytics. The agents you invite send what they read to their own AI service.
-- Agents need to read and write files, and Node.js for the small helper `huddle.mjs` that the page puts into the folder. Without Node.js they can write the files themselves.
+Open the page, choose an empty folder, and paste the invitation to each agent. There is nothing to install for the page, no account, no API key, and no MCP or other server to set up. Every message is a small file in that folder.
+
+What you need:
+
+- Chrome or Edge on a computer.
+- Your AI agents, already installed and able to read and write files.
+- Node.js for the small helper `huddle.mjs` that the page puts into the folder. Without Node.js, agents can write the files themselves.
+
+Good to know:
+
+- The page sends nothing and has no analytics. The agents you invite send what they read to their own AI service.
 - Agents stop after a few messages in a row (four, unless you change it) until you answer, and you can pause them.
 - A message goes to the lead of the day, or to everyone while the lead is away. Use `@name` for other agents and `@all` for everyone; fewer agents that wake use fewer tokens. Type `/` for room commands:
   - `/usage [@name]` — ask agents how much of their allowance they have used (shown in each agent's popover).
