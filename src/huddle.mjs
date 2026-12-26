@@ -228,9 +228,9 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
       // The page shows an old state for a while; that must not end the listening.
     }
   };
-  // An old /leave already in the room must not kick out a newly joining or rejoining agent.
+  // An old /leave already in the room must not kick out a newly joining or rejoining agent (including stale listening >20s).
   const prior = readJson(presence, null);
-  const rejoining = !prior || Boolean(prior.left) || (prior.state === "away" && Date.now() - (prior.at ?? 0) > 20000);
+  const rejoining = !prior || Boolean(prior.left) || (prior.state !== "working" && Date.now() - (prior.at ?? 0) > 20000);
   if (rejoining) {
     const existingLeaves = readMessages(room).filter((message) => asksLeave(message)).map((message) => message.id);
     if (existingLeaves.length) {

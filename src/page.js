@@ -169,6 +169,7 @@ async function enter(folder) {
 async function refresh(folder) {
   if (archiving) return;
   const box = await folder.getDirectoryHandle("messages");
+  const before = [...known];
   const present = new Set();
   const fresh = [];
   for await (const name of box.keys()) {
@@ -177,13 +178,13 @@ async function refresh(folder) {
     if (!known.has(name)) fresh.push(name);
   }
   let removed = false;
-  for (const id of [...known]) {
+  for (const id of before) {
     if (!present.has(id)) {
       known.delete(id);
       removed = true;
     }
   }
-  if (removed) messages = messages.filter((message) => present.has(message.id));
+  if (removed) messages = messages.filter((message) => known.has(message.id));
   for (const name of fresh.sort()) {
     if (known.has(name)) continue; // another refresh took it meanwhile
     known.add(name);

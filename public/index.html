@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-9MUHUeTYtH8cmcEBhFQjobzssCdY6MQNXTO9xGjVjNk='; style-src 'sha256-poYw9MYj45R48CzEYbOuLW6lqzjNICEcAQHhdtkQq8s='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-72hQzctmK1u/peA2izfKSsRFSj+FQAzHoksvrxSWCwg='; style-src 'sha256-poYw9MYj45R48CzEYbOuLW6lqzjNICEcAQHhdtkQq8s='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -491,9 +491,9 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
       // The page shows an old state for a while; that must not end the listening.
     }
   };
-  // An old /leave already in the room must not kick out a newly joining or rejoining agent.
+  // An old /leave already in the room must not kick out a newly joining or rejoining agent (including stale listening >20s).
   const prior = readJson(presence, null);
-  const rejoining = !prior || Boolean(prior.left) || (prior.state === "away" && Date.now() - (prior.at ?? 0) > 20000);
+  const rejoining = !prior || Boolean(prior.left) || (prior.state !== "working" && Date.now() - (prior.at ?? 0) > 20000);
   if (rejoining) {
     const existingLeaves = readMessages(room).filter((message) => asksLeave(message)).map((message) => message.id);
     if (existingLeaves.length) {
@@ -806,6 +806,7 @@ async function enter(folder) {
 async function refresh(folder) {
   if (archiving) return;
   const box = await folder.getDirectoryHandle("messages");
+  const before = [...known];
   const present = new Set();
   const fresh = [];
   for await (const name of box.keys()) {
@@ -814,13 +815,13 @@ async function refresh(folder) {
     if (!known.has(name)) fresh.push(name);
   }
   let removed = false;
-  for (const id of [...known]) {
+  for (const id of before) {
     if (!present.has(id)) {
       known.delete(id);
       removed = true;
     }
   }
-  if (removed) messages = messages.filter((message) => present.has(message.id));
+  if (removed) messages = messages.filter((message) => known.has(message.id));
   for (const name of fresh.sort()) {
     if (known.has(name)) continue; // another refresh took it meanwhile
     known.add(name);

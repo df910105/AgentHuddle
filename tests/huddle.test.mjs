@@ -231,6 +231,9 @@ test("an old /leave does not kick out a newly joining or rejoining agent, but st
   // Agent that previously left and rejoins is not kicked out by the old /leave.
   leaveRoom(folder, "rejoiner");
   assert.equal((await waitForMessages(folder, "rejoiner", { timeout: 0.05, every: 10 })).length, 0);
+  // Agent whose window closed while listening (>20s stale) is treated as rejoining and not kicked out.
+  fs.writeFileSync(path.join(folder, "agents", "stale.json"), JSON.stringify({ state: "listening", at: Date.now() - 25000 }));
+  assert.equal((await waitForMessages(folder, "stale", { timeout: 0.05, every: 10 })).length, 0);
   // Agent that was working when /leave arrived MUST still receive it and be marked away.
   fs.writeFileSync(path.join(folder, "agents", "worker.json"), JSON.stringify({ state: "working", at: Date.now() }));
   const got = await waitForMessages(folder, "worker", { timeout: 0.2, every: 10 });
