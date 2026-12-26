@@ -70,6 +70,7 @@ let usage = new Map();
 let status = new Map();
 let archiving = false;
 let pendingArchive = [];
+let reportedPath = ""; // where the folder is, as the last agent that listened wrote it
 let pinned = ""; // the agent whose usage stays open after a click
 let choices = [];
 let choice = 0;
@@ -157,6 +158,7 @@ async function enter(folder) {
   agents = new Map();
   usage = new Map();
   status = new Map();
+  reportedPath = "";
   pinned = "";
   $("messages").replaceChildren();
   store("readwrite", (rooms) => rooms.put(folder, "last")).catch(() => {});
@@ -206,6 +208,7 @@ async function refresh(folder) {
   const found = new Map();
   const reports = new Map();
   const statuses = new Map();
+  let newest = { path: "", at: -1 };
   for await (const name of people.keys()) {
     if (name.endsWith(".usage.json")) {
       const owner = name.slice(0, -11);
@@ -229,7 +232,9 @@ async function refresh(folder) {
     const agent = name.replace(/\.json$/, "");
     if (!name.endsWith(".json") || !NAME.test(agent)) continue;
     try {
-      const { state, at } = JSON.parse(await read(people, name));
+      const { state, at, folder: place } = JSON.parse(await read(people, name));
+      const path = placeOf(place, folder.name);
+      if (path && at > newest.at) newest = { path, at };
       found.set(agent, state === "listening" && Date.now() - at > 20000 ? "away" : state);
     } catch {
       found.set(agent, agents.get(agent) ?? "away");
@@ -239,6 +244,7 @@ async function refresh(folder) {
   const leading = leadOf(settings, [...found.keys()], localDay());
   const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]) || JSON.stringify([...reports]) !== JSON.stringify([...usage]) || JSON.stringify([...statuses]) !== JSON.stringify([...status]);
   agents = found;
+  if (newest.path) reportedPath = newest.path;
   usage = reports;
   status = statuses;
   lead = leading;
@@ -617,6 +623,8 @@ async function archiveMessages(folder, names) {
 const cleanPath = (text) => text.trim().replace(/^["']|["']$/g, "").replace(/[\\/]+$/, "");
 // Whether a path is complete and ends with the name of the opened folder.
 const fitsFolder = (path, name) => /^([a-z]:[\\/]|[\\/~])/i.test(path) && path.split(/[\\/]/).at(-1).toLowerCase() === name.toLowerCase();
+// A path from an agent's file. The file is only data: anything but a plain, fitting path counts as unknown.
+const placeOf = (place, name) => (typeof place === "string" && place.length <= 500 && !/[\p{Cc}\u2028\u2029"<>|]/u.test(place) && fitsFolder(cleanPath(place), name) ? cleanPath(place) : "");
 
 function drawPrompt() {
   const folder = cleanPath($("path").value) || "…";
@@ -765,7 +773,8 @@ $("pause").onclick = attempt(async () => {
   draw();
 });
 $("invite").onclick = () => {
-  $("path").value = localStorage.getItem(`huddle-path:${room.name}`) ?? "";
+  // Two rooms can have the same name; what an agent in this room reports is surer than what was typed once.
+  $("path").value = reportedPath || (localStorage.getItem(`huddle-path:${room.name}`) ?? "");
   const mac = /^mac/i.test(navigator.platform);
   $("path").placeholder = `${mac ? "/Users/me/" : "C:\\Users\\me\\"}${room.name}`;
   $("pathHint").textContent = t(mac ? "pathHintMac" : "pathHint");

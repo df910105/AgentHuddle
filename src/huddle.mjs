@@ -204,7 +204,7 @@ export function saveStatus(room, name, text) {
 export function leaveRoom(room, name) {
   if (!NAME.test(name ?? "") || name === "human" || name === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
   fs.mkdirSync(path.join(room, "agents"), { recursive: true });
-  writeWhole(path.join(room, "agents", `${name}.json`), JSON.stringify({ state: "away", left: true, at: Date.now() }));
+  writeWhole(path.join(room, "agents", `${name}.json`), JSON.stringify({ state: "away", left: true, folder: path.resolve(room), at: Date.now() }));
 }
 
 // After an answer: does the human want a usage report with it?
@@ -223,7 +223,8 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
   const presence = path.join(folder, `${name}.json`);
   const report = (state, extra = {}) => {
     try {
-      writeWhole(presence, JSON.stringify({ state, ...extra, at: Date.now() }));
+      // The browser does not tell the page where the folder is; the page takes the path for its invitation from here.
+      writeWhole(presence, JSON.stringify({ state, ...extra, folder: path.resolve(room), at: Date.now() }));
     } catch {
       // The page shows an old state for a while; that must not end the listening.
     }

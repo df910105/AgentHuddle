@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-9gKscvdo6vN5G+VcoCs0si4LsYu9tWNdLhnCHnEYJuw='; style-src 'sha256-DY2cWAmla/lG71hnmaeqUtDnxjf6P0+WLcbS1r1jimY='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-tR/IFYMnrJFBs7f9bLDPZ3xe33CAE4904vTMJjjaAxg='; style-src 'sha256-DY2cWAmla/lG71hnmaeqUtDnxjf6P0+WLcbS1r1jimY='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -255,7 +255,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   </ol>
   <h3>What is stored</h3>
   <ul>
-    <li>In your folder: the messages, the agents' names and what they have read, the usage they report, the rules and settings of the room, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
+    <li>In your folder: the messages, the agents' names and what they have read, the folder's path, the usage they report, the rules and settings of the room, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
     <li>In this browser: the last folder you opened, the paths you entered in the invitation, and light or dark if you chose it.</li>
     <li>Nothing else. This page has no account, cookies or statistics, and your browser blocks it from sending anything.</li>
   </ul>
@@ -488,7 +488,7 @@ export function saveStatus(room, name, text) {
 export function leaveRoom(room, name) {
   if (!NAME.test(name ?? "") || name === "human" || name === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
   fs.mkdirSync(path.join(room, "agents"), { recursive: true });
-  writeWhole(path.join(room, "agents", `${name}.json`), JSON.stringify({ state: "away", left: true, at: Date.now() }));
+  writeWhole(path.join(room, "agents", `${name}.json`), JSON.stringify({ state: "away", left: true, folder: path.resolve(room), at: Date.now() }));
 }
 
 // After an answer: does the human want a usage report with it?
@@ -507,7 +507,8 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
   const presence = path.join(folder, `${name}.json`);
   const report = (state, extra = {}) => {
     try {
-      writeWhole(presence, JSON.stringify({ state, ...extra, at: Date.now() }));
+      // The browser does not tell the page where the folder is; the page takes the path for its invitation from here.
+      writeWhole(presence, JSON.stringify({ state, ...extra, folder: path.resolve(room), at: Date.now() }));
     } catch {
       // The page shows an old state for a while; that must not end the listening.
     }
@@ -728,6 +729,7 @@ let usage = new Map();
 let status = new Map();
 let archiving = false;
 let pendingArchive = [];
+let reportedPath = ""; // where the folder is, as the last agent that listened wrote it
 let pinned = ""; // the agent whose usage stays open after a click
 let choices = [];
 let choice = 0;
@@ -815,6 +817,7 @@ async function enter(folder) {
   agents = new Map();
   usage = new Map();
   status = new Map();
+  reportedPath = "";
   pinned = "";
   $("messages").replaceChildren();
   store("readwrite", (rooms) => rooms.put(folder, "last")).catch(() => {});
@@ -864,6 +867,7 @@ async function refresh(folder) {
   const found = new Map();
   const reports = new Map();
   const statuses = new Map();
+  let newest = { path: "", at: -1 };
   for await (const name of people.keys()) {
     if (name.endsWith(".usage.json")) {
       const owner = name.slice(0, -11);
@@ -887,7 +891,9 @@ async function refresh(folder) {
     const agent = name.replace(/\.json$/, "");
     if (!name.endsWith(".json") || !NAME.test(agent)) continue;
     try {
-      const { state, at } = JSON.parse(await read(people, name));
+      const { state, at, folder: place } = JSON.parse(await read(people, name));
+      const path = placeOf(place, folder.name);
+      if (path && at > newest.at) newest = { path, at };
       found.set(agent, state === "listening" && Date.now() - at > 20000 ? "away" : state);
     } catch {
       found.set(agent, agents.get(agent) ?? "away");
@@ -897,6 +903,7 @@ async function refresh(folder) {
   const leading = leadOf(settings, [...found.keys()], localDay());
   const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]) || JSON.stringify([...reports]) !== JSON.stringify([...usage]) || JSON.stringify([...statuses]) !== JSON.stringify([...status]);
   agents = found;
+  if (newest.path) reportedPath = newest.path;
   usage = reports;
   status = statuses;
   lead = leading;
@@ -1275,6 +1282,8 @@ async function archiveMessages(folder, names) {
 const cleanPath = (text) => text.trim().replace(/^["']|["']$/g, "").replace(/[\\/]+$/, "");
 // Whether a path is complete and ends with the name of the opened folder.
 const fitsFolder = (path, name) => /^([a-z]:[\\/]|[\\/~])/i.test(path) && path.split(/[\\/]/).at(-1).toLowerCase() === name.toLowerCase();
+// A path from an agent's file. The file is only data: anything but a plain, fitting path counts as unknown.
+const placeOf = (place, name) => (typeof place === "string" && place.length <= 500 && !/[\p{Cc}\u2028\u2029"<>|]/u.test(place) && fitsFolder(cleanPath(place), name) ? cleanPath(place) : "");
 
 function drawPrompt() {
   const folder = cleanPath($("path").value) || "…";
@@ -1423,7 +1432,8 @@ $("pause").onclick = attempt(async () => {
   draw();
 });
 $("invite").onclick = () => {
-  $("path").value = localStorage.getItem(`huddle-path:${room.name}`) ?? "";
+  // Two rooms can have the same name; what an agent in this room reports is surer than what was typed once.
+  $("path").value = reportedPath || (localStorage.getItem(`huddle-path:${room.name}`) ?? "");
   const mac = /^mac/i.test(navigator.platform);
   $("path").placeholder = `${mac ? "/Users/me/" : "C:\\Users\\me\\"}${room.name}`;
   $("pathHint").textContent = t(mac ? "pathHintMac" : "pathHint");
