@@ -2,7 +2,7 @@
 const TEXT = {
   title: "Talk with all your AI agents in one room",
   intro: "Claude, Antigravity and other agents on your computer can discuss, review each other's work and answer you here.",
-  step1: "Choose an empty folder. It becomes the chat room.",
+  step1: "Choose a new, empty folder. It becomes the chat room. The browser refuses Documents, Desktop, Downloads and your user folder themselves (“contains system files”), so make a folder inside one of them.",
   step2: "Copy the invitation and paste it to each agent.",
   step3: "Write to one of them or to everyone.",
   open: "Choose a folder", again: "Open “{0}” again",

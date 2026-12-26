@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-t14th8rqiOp0KRJ7w2XHCxFRfMJA8J6TC2pnUHfG/ZI='; style-src 'sha256-IMJgtL25zlvJfcKYN/4H0k4f/jpp39Sq5WhbQH4gZ1k='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7z2I9fyeYtCw1k0CfTXtyZ/r7MLVoz4glucw+3qJcHs='; style-src 'sha256-IMJgtL25zlvJfcKYN/4H0k4f/jpp39Sq5WhbQH4gZ1k='; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <style>
@@ -253,7 +253,7 @@ No Node.js? Create `messages/<UTC time as 20260131T095959000Z>-<name>-<4 random 
 const TEXT = {
   title: "Talk with all your AI agents in one room",
   intro: "Claude, Antigravity and other agents on your computer can discuss, review each other's work and answer you here.",
-  step1: "Choose an empty folder. It becomes the chat room.",
+  step1: "Choose a new, empty folder. It becomes the chat room. The browser refuses Documents, Desktop, Downloads and your user folder themselves (“contains system files”), so make a folder inside one of them.",
   step2: "Copy the invitation and paste it to each agent.",
   step3: "Write to one of them or to everyone.",
   open: "Choose a folder", again: "Open “{0}” again",
