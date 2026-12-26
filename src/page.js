@@ -11,7 +11,7 @@ const TEXT = {
   about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
-  all: "Everyone", human: "You", placeholder: "Write a message (Enter sends, Shift+Enter starts a new line)",
+  all: "everyone", human: "You", placeholder: "Write a message. Shift+Enter starts a new line.",
   listening: "listening", working: "working", away: "away",
   notEmpty: "This folder already has other files in it. Choose an empty folder.",
   failed: "That did not work: {0}", paused: "Paused. The agents cannot send messages.",
@@ -143,6 +143,48 @@ function element(tag, className, text) {
   return made;
 }
 
+// Every agent keeps one colour, in the order in which they appear.
+const colours = new Map();
+function face(name) {
+  if (!colours.has(name)) colours.set(name, colours.size % 6);
+  const made = element("span", `face c${colours.get(name)}`, name[0].toUpperCase());
+  made.setAttribute("aria-hidden", "true");
+  return made;
+}
+
+// Shows `code`, **bold**, web addresses and ``` blocks. Everything stays text; a message can never add markup.
+function link(address, shown) {
+  const made = element("a");
+  made.href = address;
+  made.target = "_blank";
+  made.rel = "noopener noreferrer";
+  made.append(shown);
+  return made;
+}
+function inline(target, text) {
+  let end = 0;
+  for (const found of text.matchAll(/`([^`\n]+)`|\*\*([^\n]+?)\*\*|https?:\/\/[^\s<>"'`*()（）「」，。、；！？]+/g)) {
+    const [whole, code, bold] = found;
+    target.append(text.slice(end, found.index));
+    end = found.index + whole.length;
+    if (code) target.append(/^https?:\/\/\S+$/.test(code) ? link(code, element("code", "", code)) : element("code", "", code));
+    else if (bold) inline(target.appendChild(element("b")), bold);
+    else {
+      const address = whole.replace(/[.,;:!?]+$/, "");
+      target.append(link(address, address), whole.slice(address.length));
+    }
+  }
+  target.append(text.slice(end));
+}
+function format(text) {
+  const made = element("div", "text");
+  text.split(/^```[^\n]*\n([\s\S]*?)\n?^```[ \t]*$\n?/m).forEach((part, i) => {
+    if (i % 2) made.append(element("pre", "", part));
+    else if (part.trim()) inline(made, part.replace(/^\n+|\n+$/g, ""));
+  });
+  return made;
+}
+
 function draw(scroll) {
   for (const item of document.querySelectorAll("[data-t]")) item.textContent = t(item.dataset.t);
   $("text").placeholder = t("placeholder");
@@ -151,29 +193,47 @@ function draw(scroll) {
   if (previous) $("again").textContent = t("again", previous.name);
   if (!room) return;
 
+  const sorted = [...messages].sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (const { from } of sorted) if (from !== "human") face(from);
   $("agents").replaceChildren(
     ...[...agents].map(([name, state]) => {
-      const item = element("span");
       const known = ["listening", "working"].includes(state) ? state : "away";
-      item.append(element("span", `dot ${known}`), `${name} · ${t(known)}`);
+      const item = element("span");
+      const picture = face(name);
+      picture.append(element("i", `dot ${known}`));
+      const label = element("span", "", name);
+      label.append(element("small", "", t(known)));
+      item.append(picture, label);
       return item;
     }),
   );
+  $("invite").className = agents.size ? "" : "main";
   const chosen = $("to").value || "all";
-  $("to").replaceChildren(...["all", ...agents.keys()].map((name) => new Option(who(name), name)));
+  $("to").replaceChildren(...["all", ...agents.keys()].map((name) => new Option(`To ${who(name)}`, name)));
   $("to").value = agents.has(chosen) ? chosen : "all";
 
   const list = $("messages");
   const nearEnd = $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
+  let last = null;
+  let day = "";
   list.replaceChildren(
-    ...[...messages].sort((a, b) => (a.id < b.id ? -1 : 1)).map((message) => {
-      const card = element("article", `message${message.from === "human" ? " human" : ""}`);
-      const meta = element("div", "meta");
-      meta.append(element("b", "", who(message.from)), element("span", "", `→ ${who(message.to)}`));
+    ...sorted.flatMap((message) => {
+      const made = [];
       const time = timeOf(message.id);
-      if (time) meta.append(element("time", "", time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
-      card.append(meta, element("div", "text", message.text));
-      return card;
+      const date = time ? time.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" }) : day;
+      if (date !== day) made.push(element("div", "day", date));
+      const human = message.from === "human";
+      // Messages from one sender to the same reader within five minutes stand together under one name.
+      const next = date === day && last && last.from === message.from && last.to === message.to && time - timeOf(last.id) < 300000;
+      const card = element("article", `message${human ? " human" : ""}${next ? " next" : ""}`);
+      const meta = element("div", "meta");
+      meta.append(element("b", "", who(message.from)), element("span", "", `to ${who(message.to)}`));
+      if (time) meta.append(element("time", "", time.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false })));
+      if (!human) card.append(face(message.from));
+      card.append(meta, format(message.text));
+      day = date;
+      last = message;
+      return [...made, card];
     }),
   );
   if (scroll && nearEnd) $("scroll").scrollTop = $("scroll").scrollHeight;

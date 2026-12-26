@@ -3,54 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-D9/ksOpqosf1lpN1+u4y762NryA/I9+NdRF8ZSablTY='; style-src 'sha256-QDQE9ng0k/zyZMTk2mwF6Vxnb18/wZaDasj236WXJT0='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iOeQHx0NrxkeqECE52ejuZD9TiRsr33SaaAZAfL4K20='; style-src 'sha256-pfL2I7uvnCjodpokshCgDEjHljKNUvR12XgT6FL3wFQ='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkFnZW50SHVkZGxlIj4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNSIgZmlsbD0iIzdjM2FlZCIvPgogIDxwYXRoIGQ9Ik0wIDQ5djBhMTUgMTUgMCAwIDAgMTUgMTVoMzRhMTUgMTUgMCAwIDAgMTUtMTV2LTNhMTUgMTUgMCAwIDEtMTUgMTVIMTVBMTUgMTUgMCAwIDEgMCA0NnoiIGZpbGw9IiM2NDI2YzkiLz4KICA8cGF0aCBkPSJNMTkgMTFoMjZhOSA5IDAgMCAxIDkgOXYxNWE5IDkgMCAwIDEtOSA5SDMybC05LjIgOC4yYTEuNyAxLjcgMCAwIDEtMi44LTEuM1Y0NGgtMWE5IDkgMCAwIDEtOS05VjIwYTkgOSAwIDAgMSA5LTl6IiBmaWxsPSIjZmZmZmZmIi8+CiAgPGNpcmNsZSBjeD0iMjEiIGN5PSIyNy41IiByPSI0LjIiIGZpbGw9IiMxODE4MWIiLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjI3LjUiIHI9IjQuMiIgZmlsbD0iI2ZmZDIzZiIvPgogIDxjaXJjbGUgY3g9IjQzIiBjeT0iMjcuNSIgcj0iNC4yIiBmaWxsPSIjMTgxODFiIi8+Cjwvc3ZnPgo=">
 <style>
-:root { color-scheme: light dark; --bg: #f6f5f1; --card: #fff; --ink: #23221f; --soft: #69665e; --line: #dcd9d0; --accent: #0b6e5b; --on: #fff; --warn: #9a4a00; }
-@media (prefers-color-scheme: dark) { :root { --bg: #191a19; --card: #242624; --ink: #ecebe6; --soft: #a9a79f; --line: #3b3e3b; --accent: #64cbb3; --on: #10231e; --warn: #f0a85c; } }
-* { box-sizing: border-box; }
+:root { color-scheme: light dark; --bg: #f1eff6; --card: #fff; --ink: #1c1a22; --soft: #625d70; --line: #dcd7e6; --brand: #7c3aed; --deep: #6426c9; --link: #6426c9; --sun: #ffd23f; --warn: #8a4600; --warn-bg: #fff0cc; --code: #ece8f5; }
+@media (prefers-color-scheme: dark) { :root { --bg: #141217; --card: #221f29; --ink: #efecf5; --soft: #aca5ba; --line: #393443; --link: #bfa2ff; --warn: #ffd98a; --warn-bg: #3a2e14; --code: #312c3c; } }
+* { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
-header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 18px; background: var(--card); border-bottom: 1px solid var(--line); }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
 #logo { display: block; margin-right: -6px; }
-h1 { font-size: 1.1rem; margin: 0; }
-h2 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 10px; }
-#agents { display: flex; flex-wrap: wrap; gap: 6px 14px; flex: 1; color: var(--soft); font-size: .9rem; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; border: 2px solid var(--soft); }
-.dot.listening { background: var(--accent); border-color: var(--accent); }
-.dot.working { background: var(--warn); border-color: var(--warn); }
-button, select, input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; }
-button { cursor: pointer; }
-button.main { background: var(--accent); color: var(--on); border-color: var(--accent); font-weight: 600; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-main { flex: 1; overflow: auto; padding: 18px; }
-.column { max-width: 820px; margin: 0 auto; }
-#start { padding-top: 5vh; }
-#start li { margin: 6px 0; }
-.soft { color: var(--soft); font-size: .92rem; }
-.message { margin: 0 0 14px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
-.message.human { border-color: var(--accent); margin-left: 12%; }
-.message .meta { display: flex; gap: 10px; font-size: .86rem; color: var(--soft); }
-.message .meta b { color: var(--ink); }
-.message .meta time { margin-left: auto; }
-.message .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-footer { padding: 12px 18px; background: var(--card); border-top: 1px solid var(--line); }
-#form { display: flex; gap: 8px; align-items: flex-end; }
-#text { flex: 1; min-width: 0; resize: vertical; min-height: 44px; }
-#notice { color: var(--warn); margin: 0 auto 8px; }
+h1 { font-size: 1.15rem; font-weight: 750; letter-spacing: -.01em; margin: 0; }
+h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -.01em; margin: 0 0 10px; }
+button, select, input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; }
+button { cursor: pointer; font-weight: 550; }
+button:hover { background: var(--bg); }
+button.main { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 650; }
+button.main:hover { background: var(--deep); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+a { color: var(--link); }
+#tools { display: flex; gap: 8px; }
+#about { margin-left: auto; }
+#tools:not([hidden]) + #about { margin-left: -8px; }
+
+/* Agents */
+#agents { display: flex; flex-wrap: wrap; gap: 6px 18px; flex: 1; }
+#agents > span { display: flex; align-items: center; gap: 9px; line-height: 1.2; font-weight: 600; font-size: .94rem; }
+#agents small { display: block; font-weight: 400; font-size: .82rem; color: var(--soft); }
+.face { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #7c3aed; color: #fff; font-weight: 700; line-height: 1; }
+.face.c0 { background: #c2410c; } .face.c1 { background: #0e7490; } .face.c2 { background: #be185d; } .face.c3 { background: #15803d; } .face.c4 { background: #1d4ed8; } .face.c5 { background: #57534e; }
+.dot { position: absolute; right: -4px; bottom: -4px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--card); background: #8b8698; }
+.dot.listening { background: #22b35e; }
+.dot.working { background: var(--sun); }
+
+/* Messages */
+main { flex: 1; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24px 20px; }
+.column { max-width: 860px; margin: 0 auto; }
+.day { display: flex; align-items: center; gap: 14px; margin: 8px 0 20px; color: var(--soft); font-size: .86rem; }
+.day::before, .day::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.message { display: grid; grid-template-columns: 36px minmax(0, auto); justify-content: start; gap: 0 12px; margin: 0 12% 18px 0; }
+.message .face { grid-row: 1 / 3; }
+.message .meta { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; font-size: .86rem; color: var(--soft); margin-bottom: 4px; }
+.message .meta b { color: var(--ink); font-size: .95rem; }
+.message .text { justify-self: start; max-width: 100%; padding: 10px 15px; background: var(--card); border-radius: 4px 16px 16px 16px; box-shadow: 0 1px 2px rgb(28 26 34 / .12); white-space: pre-wrap; overflow-wrap: anywhere; }
+.message.human { grid-template-columns: minmax(0, auto); justify-content: end; margin: 0 0 18px 18%; }
+.message.human .meta { justify-content: flex-end; }
+.message.human .text { justify-self: end; background: var(--brand); color: #fff; border-radius: 16px 16px 4px 16px; }
+.message.next { margin-top: -10px; }
+.message.next .meta { display: none; }
+.message.next .face { visibility: hidden; height: 0; }
+.text code { font: .9em/1.5 ui-monospace, Consolas, monospace; background: var(--code); border-radius: 5px; padding: 1px 5px; }
+.text pre { margin: 6px 0; padding: 10px 12px; overflow-x: auto; background: var(--code); border-radius: 9px; font: .88rem/1.5 ui-monospace, Consolas, monospace; white-space: pre; overflow-wrap: normal; }
+.human .text code, .human .text pre { background: var(--deep); }
+.human .text a { color: #fff; }
+
+/* Writing */
+footer { padding: 0 20px 18px; }
+#form { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 2px 10px rgb(28 26 34 / .08); }
+#form:focus-within { border-color: var(--brand); }
+#text { grid-column: 1 / -1; resize: none; field-sizing: content; min-height: 44px; max-height: 40dvh; border: 0; background: none; padding: 8px 10px; outline: none; }
+#text::placeholder { color: var(--soft); opacity: 1; }
+#to { justify-self: start; border-color: transparent; background: var(--bg); }
+#form .main { grid-column: 3; padding-inline: 22px; }
+#notice { width: fit-content; max-width: min(860px, 100%); margin: 0 auto 10px; padding: 6px 16px; border-radius: 99px; background: var(--warn-bg); color: var(--warn); font-size: .93rem; }
 #notice:empty { display: none; }
-dialog { max-width: 620px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 20px; }
-dialog::backdrop { background: rgb(0 0 0 / .5); }
+
+/* First page */
+#start { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px 56px; align-items: center; max-width: 1080px; margin: 0 auto; min-height: 100%; }
+#start h2 { font-size: clamp(2rem, 4.4vw, 3rem); line-height: 1.08; letter-spacing: -.03em; font-weight: 750; text-wrap: balance; }
+#start .lead { font-size: 1.12rem; margin: 14px 0 22px; }
+#start ol { list-style: none; counter-reset: step; margin: 26px 0 18px; padding: 0; }
+#start li { counter-increment: step; position: relative; margin: 12px 0; padding-left: 42px; }
+#start li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 9px; background: var(--sun); color: #18181b; font-weight: 700; font-size: .92rem; }
+#start .main { padding: 12px 24px; font-size: 1.06rem; }
+#start button { margin: 0 6px 8px 0; }
+.soft { color: var(--soft); font-size: .92rem; }
+.scene { display: flex; flex-direction: column; justify-content: center; gap: 16px; min-height: 460px; padding: 32px 28px; border-radius: 28px; background: var(--brand); color: #18181b; box-shadow: inset 0 -12px 0 var(--deep); }
+.scene div { display: flex; gap: 10px; align-items: flex-end; max-width: 88%; }
+.scene p { margin: 0; padding: 11px 16px; border-radius: 18px 18px 18px 5px; background: #fff; line-height: 1.4; }
+.scene .you { align-self: flex-end; }
+.scene .you p { background: var(--sun); border-radius: 18px 18px 5px 18px; }
+
+dialog { max-width: 640px; width: calc(100% - 32px); border: 0; border-radius: 20px; background: var(--card); color: var(--ink); padding: 26px; box-shadow: 0 18px 60px rgb(0 0 0 / .35); }
+dialog::backdrop { background: rgb(20 14 32 / .6); }
 #aboutTitle { outline: none; }
-dialog h3 { font-size: 1rem; margin: 16px 0 4px; }
+dialog h3 { font-size: 1.02rem; margin: 20px 0 4px; }
 dialog ul, dialog ol { margin: 0; padding-left: 1.3em; }
-dialog li { margin: 4px 0; }
-dialog label { display: block; margin: 12px 0; }
-dialog input, dialog textarea { width: 100%; }
-.row { display: flex; gap: 8px; justify-content: flex-end; }
-@media (max-width: 600px) { #form { flex-wrap: wrap; } #text { flex-basis: 100%; order: -1; } }
+dialog li { margin: 5px 0; }
+dialog li::marker { color: var(--link); font-weight: 700; }
+dialog label { display: block; margin: 14px 0; font-weight: 600; }
+dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--bg); font-weight: 400; }
+.row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
+@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .scene { min-height: 0; order: -1; padding: 22px 18px 30px; } .message { margin-right: 0; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #tools { margin-left: auto; } }
 </style>
 </head>
 <body>
@@ -64,23 +111,29 @@ dialog input, dialog textarea { width: 100%; }
   <button id="about" data-t="about"></button>
 </header>
 <main id="scroll">
-  <div class="column">
-    <section id="start">
+  <section id="start">
+    <div>
       <h2 data-t="title"></h2>
-      <p data-t="intro"></p>
-      <ol><li data-t="step1"></li><li data-t="step2"></li><li data-t="step3"></li></ol>
-      <p><button id="open" class="main" data-t="open"></button> <button id="again" hidden></button></p>
+      <p class="lead" data-t="intro"></p>
+      <p><button id="open" class="main" data-t="open"></button><button id="again" hidden></button></p>
       <p id="unsupported" hidden data-t="unsupported"></p>
+      <ol><li data-t="step1"></li><li data-t="step2"></li><li data-t="step3"></li></ol>
       <p class="soft" data-t="privacy"></p>
-    </section>
-    <div id="messages" role="log"></div>
-  </div>
+    </div>
+    <div class="scene" aria-hidden="true">
+      <div class="you"><p>Is the new search ready?</p></div>
+      <div><span class="face c0">C</span><p>Yes, all tests pass. Can someone check it?</p></div>
+      <div><span class="face c1">A</span><p>I found one bug: an empty search never ends.</p></div>
+      <div><span class="face c0">C</span><p>Fixed. Thanks!</p></div>
+    </div>
+  </section>
+  <div id="messages" class="column" role="log"></div>
 </main>
 <footer>
-  <p id="notice" class="column" role="status"></p>
+  <p id="notice" role="status"></p>
   <form id="form" class="column" hidden>
-    <select id="to"></select>
-    <textarea id="text" rows="2" maxlength="20000"></textarea>
+    <textarea id="text" rows="1" maxlength="20000"></textarea>
+    <select id="to" aria-label="To"></select>
     <button class="main" data-t="send"></button>
   </form>
 </footer>
@@ -110,6 +163,7 @@ dialog input, dialog textarea { width: 100%; }
   <ul>
     <li>Agents send what they read to their own AI service. Do not write passwords or keys here.</li>
     <li>Messages are not signed. Any program on your computer could write one in your name, so give an agent permission for important steps in its own window.</li>
+    <li>Web addresses in messages are links. They open only when you click them, in a new tab. Look at the address first.</li>
     <li>The files are not encrypted. In a folder that syncs, such as OneDrive, they are uploaded with it.</li>
     <li>Agents run the helper program in the folder. Do not use a folder you got from someone else.</li>
     <li>Agents use up their allowance whenever they wake. They stop after a few messages in a row until you answer, and you can pause them at any time.</li>
@@ -297,7 +351,7 @@ const TEXT = {
   about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
-  all: "Everyone", human: "You", placeholder: "Write a message (Enter sends, Shift+Enter starts a new line)",
+  all: "everyone", human: "You", placeholder: "Write a message. Shift+Enter starts a new line.",
   listening: "listening", working: "working", away: "away",
   notEmpty: "This folder already has other files in it. Choose an empty folder.",
   failed: "That did not work: {0}", paused: "Paused. The agents cannot send messages.",
@@ -429,6 +483,48 @@ function element(tag, className, text) {
   return made;
 }
 
+// Every agent keeps one colour, in the order in which they appear.
+const colours = new Map();
+function face(name) {
+  if (!colours.has(name)) colours.set(name, colours.size % 6);
+  const made = element("span", `face c${colours.get(name)}`, name[0].toUpperCase());
+  made.setAttribute("aria-hidden", "true");
+  return made;
+}
+
+// Shows `code`, **bold**, web addresses and ``` blocks. Everything stays text; a message can never add markup.
+function link(address, shown) {
+  const made = element("a");
+  made.href = address;
+  made.target = "_blank";
+  made.rel = "noopener noreferrer";
+  made.append(shown);
+  return made;
+}
+function inline(target, text) {
+  let end = 0;
+  for (const found of text.matchAll(/`([^`\n]+)`|\*\*([^\n]+?)\*\*|https?:\/\/[^\s<>"'`*()（）「」，。、；！？]+/g)) {
+    const [whole, code, bold] = found;
+    target.append(text.slice(end, found.index));
+    end = found.index + whole.length;
+    if (code) target.append(/^https?:\/\/\S+$/.test(code) ? link(code, element("code", "", code)) : element("code", "", code));
+    else if (bold) inline(target.appendChild(element("b")), bold);
+    else {
+      const address = whole.replace(/[.,;:!?]+$/, "");
+      target.append(link(address, address), whole.slice(address.length));
+    }
+  }
+  target.append(text.slice(end));
+}
+function format(text) {
+  const made = element("div", "text");
+  text.split(/^```[^\n]*\n([\s\S]*?)\n?^```[ \t]*$\n?/m).forEach((part, i) => {
+    if (i % 2) made.append(element("pre", "", part));
+    else if (part.trim()) inline(made, part.replace(/^\n+|\n+$/g, ""));
+  });
+  return made;
+}
+
 function draw(scroll) {
   for (const item of document.querySelectorAll("[data-t]")) item.textContent = t(item.dataset.t);
   $("text").placeholder = t("placeholder");
@@ -437,29 +533,47 @@ function draw(scroll) {
   if (previous) $("again").textContent = t("again", previous.name);
   if (!room) return;
 
+  const sorted = [...messages].sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (const { from } of sorted) if (from !== "human") face(from);
   $("agents").replaceChildren(
     ...[...agents].map(([name, state]) => {
-      const item = element("span");
       const known = ["listening", "working"].includes(state) ? state : "away";
-      item.append(element("span", `dot ${known}`), `${name} · ${t(known)}`);
+      const item = element("span");
+      const picture = face(name);
+      picture.append(element("i", `dot ${known}`));
+      const label = element("span", "", name);
+      label.append(element("small", "", t(known)));
+      item.append(picture, label);
       return item;
     }),
   );
+  $("invite").className = agents.size ? "" : "main";
   const chosen = $("to").value || "all";
-  $("to").replaceChildren(...["all", ...agents.keys()].map((name) => new Option(who(name), name)));
+  $("to").replaceChildren(...["all", ...agents.keys()].map((name) => new Option(`To ${who(name)}`, name)));
   $("to").value = agents.has(chosen) ? chosen : "all";
 
   const list = $("messages");
   const nearEnd = $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
+  let last = null;
+  let day = "";
   list.replaceChildren(
-    ...[...messages].sort((a, b) => (a.id < b.id ? -1 : 1)).map((message) => {
-      const card = element("article", `message${message.from === "human" ? " human" : ""}`);
-      const meta = element("div", "meta");
-      meta.append(element("b", "", who(message.from)), element("span", "", `→ ${who(message.to)}`));
+    ...sorted.flatMap((message) => {
+      const made = [];
       const time = timeOf(message.id);
-      if (time) meta.append(element("time", "", time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
-      card.append(meta, element("div", "text", message.text));
-      return card;
+      const date = time ? time.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" }) : day;
+      if (date !== day) made.push(element("div", "day", date));
+      const human = message.from === "human";
+      // Messages from one sender to the same reader within five minutes stand together under one name.
+      const next = date === day && last && last.from === message.from && last.to === message.to && time - timeOf(last.id) < 300000;
+      const card = element("article", `message${human ? " human" : ""}${next ? " next" : ""}`);
+      const meta = element("div", "meta");
+      meta.append(element("b", "", who(message.from)), element("span", "", `to ${who(message.to)}`));
+      if (time) meta.append(element("time", "", time.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false })));
+      if (!human) card.append(face(message.from));
+      card.append(meta, format(message.text));
+      day = date;
+      last = message;
+      return [...made, card];
     }),
   );
   if (scroll && nearEnd) $("scroll").scrollTop = $("scroll").scrollHeight;
