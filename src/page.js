@@ -8,7 +8,8 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
+  about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume",
+  pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
   all: "everyone", human: "You", placeholder: "Write a message. Shift+Enter starts a new line.",
@@ -192,7 +193,9 @@ function draw(scroll) {
   for (const item of document.querySelectorAll("[data-t]")) item.textContent = t(item.dataset.t);
   $("text").placeholder = t("placeholder");
   $("text").setAttribute("aria-label", t("placeholder"));
-  $("pause").textContent = t(settings.paused ? "resume" : "pause");
+  $("pause").lastElementChild.textContent = t(settings.paused ? "resume" : "pause");
+  $("pause").title = t(settings.paused ? "resumeHint" : "pauseHint");
+  $("pause").classList.toggle("paused", settings.paused);
   if (previous) $("again").textContent = t("again", previous.name);
   if (!room) return;
 

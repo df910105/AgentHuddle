@@ -22,6 +22,10 @@ h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -.01em; margin: 0 0 1
 button, select, input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; }
 button { cursor: pointer; font-weight: 550; }
 button:hover { background: var(--bg); }
+header button { display: inline-flex; align-items: center; gap: 8px; }
+header svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#pause .play, #pause.paused .bars { display: none; }
+#pause.paused .play { display: inline; }
 button.main { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 650; }
 button.main:hover { background: var(--deep); }
 button:disabled { opacity: .5; cursor: default; }
@@ -107,10 +111,10 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <img id="logo" src="{{ICON}}" alt="" width="28" height="28"><h1>AgentHuddle</h1><span id="room" hidden></span>
   <div id="agents" aria-live="polite"></div>
   <span id="tools" hidden>
-    <button id="invite" data-t="invite"></button>
-    <button id="pause"></button>
+    <button id="invite"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20.5c0-4 3-6.5 7-6.5s7 2.5 7 6.5M19 7v6M16 10h6"/></svg><span data-t="invite"></span></button>
+    <button id="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M8 5v14M16 5v14"/><path class="play" d="M8 5l11 7-11 7z"/></svg><span></span></button>
   </span>
-  <button id="about" data-t="about"></button>
+  <button id="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><span data-t="about"></span></button>
 </header>
 <main id="scroll">
   <section id="start">

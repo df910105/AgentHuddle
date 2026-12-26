@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-e7h1WjOShObKjw6vvhlr9aOSYLUPmH9NtwvrySgeDS0='; style-src 'sha256-Ho9obYVt83KMHucTo84Vfw7TCWt9KVodFhClvzsZNC0='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tv/1yH9g9/ILPPpSarodCuKIBkQkPxAd+k41G8e5IWc='; style-src 'sha256-fTgShSCC9/e3iita11y542pqAw6ZrUGi7/bThQAuKRA='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkFnZW50SHVkZGxlIj4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNSIgZmlsbD0iIzdjM2FlZCIvPgogIDxwYXRoIGQ9Ik0wIDQ5djBhMTUgMTUgMCAwIDAgMTUgMTVoMzRhMTUgMTUgMCAwIDAgMTUtMTV2LTNhMTUgMTUgMCAwIDEtMTUgMTVIMTVBMTUgMTUgMCAwIDEgMCA0NnoiIGZpbGw9IiM2NDI2YzkiLz4KICA8cGF0aCBkPSJNMTkgMTFoMjZhOSA5IDAgMCAxIDkgOXYxNWE5IDkgMCAwIDEtOSA5SDMybC05LjIgOC4yYTEuNyAxLjcgMCAwIDEtMi44LTEuM1Y0NGgtMWE5IDkgMCAwIDEtOS05VjIwYTkgOSAwIDAgMSA5LTl6IiBmaWxsPSIjZmZmZmZmIi8+CiAgPGNpcmNsZSBjeD0iMjEiIGN5PSIyNy41IiByPSI0LjIiIGZpbGw9IiMxODE4MWIiLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjI3LjUiIHI9IjQuMiIgZmlsbD0iI2ZmZDIzZiIvPgogIDxjaXJjbGUgY3g9IjQzIiBjeT0iMjcuNSIgcj0iNC4yIiBmaWxsPSIjMTgxODFiIi8+Cjwvc3ZnPgo=">
@@ -22,6 +22,10 @@ h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -.01em; margin: 0 0 1
 button, select, input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; }
 button { cursor: pointer; font-weight: 550; }
 button:hover { background: var(--bg); }
+header button { display: inline-flex; align-items: center; gap: 8px; }
+header svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#pause .play, #pause.paused .bars { display: none; }
+#pause.paused .play { display: inline; }
 button.main { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 650; }
 button.main:hover { background: var(--deep); }
 button:disabled { opacity: .5; cursor: default; }
@@ -107,10 +111,10 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <img id="logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkFnZW50SHVkZGxlIj4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNSIgZmlsbD0iIzdjM2FlZCIvPgogIDxwYXRoIGQ9Ik0wIDQ5djBhMTUgMTUgMCAwIDAgMTUgMTVoMzRhMTUgMTUgMCAwIDAgMTUtMTV2LTNhMTUgMTUgMCAwIDEtMTUgMTVIMTVBMTUgMTUgMCAwIDEgMCA0NnoiIGZpbGw9IiM2NDI2YzkiLz4KICA8cGF0aCBkPSJNMTkgMTFoMjZhOSA5IDAgMCAxIDkgOXYxNWE5IDkgMCAwIDEtOSA5SDMybC05LjIgOC4yYTEuNyAxLjcgMCAwIDEtMi44LTEuM1Y0NGgtMWE5IDkgMCAwIDEtOS05VjIwYTkgOSAwIDAgMSA5LTl6IiBmaWxsPSIjZmZmZmZmIi8+CiAgPGNpcmNsZSBjeD0iMjEiIGN5PSIyNy41IiByPSI0LjIiIGZpbGw9IiMxODE4MWIiLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjI3LjUiIHI9IjQuMiIgZmlsbD0iI2ZmZDIzZiIvPgogIDxjaXJjbGUgY3g9IjQzIiBjeT0iMjcuNSIgcj0iNC4yIiBmaWxsPSIjMTgxODFiIi8+Cjwvc3ZnPgo=" alt="" width="28" height="28"><h1>AgentHuddle</h1><span id="room" hidden></span>
   <div id="agents" aria-live="polite"></div>
   <span id="tools" hidden>
-    <button id="invite" data-t="invite"></button>
-    <button id="pause"></button>
+    <button id="invite"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20.5c0-4 3-6.5 7-6.5s7 2.5 7 6.5M19 7v6M16 10h6"/></svg><span data-t="invite"></span></button>
+    <button id="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M8 5v14M16 5v14"/><path class="play" d="M8 5l11 7-11 7z"/></svg><span></span></button>
   </span>
-  <button id="about" data-t="about"></button>
+  <button id="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><span data-t="about"></span></button>
 </header>
 <main id="scroll">
   <section id="start">
@@ -350,7 +354,8 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
+  about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume",
+  pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
   all: "everyone", human: "You", placeholder: "Write a message. Shift+Enter starts a new line.",
@@ -534,7 +539,9 @@ function draw(scroll) {
   for (const item of document.querySelectorAll("[data-t]")) item.textContent = t(item.dataset.t);
   $("text").placeholder = t("placeholder");
   $("text").setAttribute("aria-label", t("placeholder"));
-  $("pause").textContent = t(settings.paused ? "resume" : "pause");
+  $("pause").lastElementChild.textContent = t(settings.paused ? "resume" : "pause");
+  $("pause").title = t(settings.paused ? "resumeHint" : "pauseHint");
+  $("pause").classList.toggle("paused", settings.paused);
   if (previous) $("again").textContent = t("again", previous.name);
   if (!room) return;
 
