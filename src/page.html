@@ -100,10 +100,18 @@ dialog h3 { font-size: 1.02rem; margin: 20px 0 4px; }
 dialog ul, dialog ol { margin: 0; padding-left: 1.3em; }
 dialog li { margin: 5px 0; }
 dialog li::marker { color: var(--link); font-weight: 700; }
+#rulesDialog input { width: auto; margin: 0; }
+#rulesDialog .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#rulesDialog .check { font-weight: 400; margin: 0; display: flex; align-items: center; gap: 8px; }
+#rulesDialog .soft { margin: 2px 0 16px; }
+#rulesText { resize: vertical; }
+#rulesError { color: var(--warn); }
+#rulesError:empty { display: none; }
 dialog label { display: block; margin: 14px 0; font-weight: 600; }
 dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--bg); font-weight: 400; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
 @media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .scene { min-height: 0; order: -1; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #tools { margin-left: auto; } }
+@media (max-width: 480px) { header { padding-inline: 12px; } header button { padding-inline: 9px; gap: 5px; font-size: .9rem; } }
 </style>
 </head>
 <body>
@@ -111,7 +119,8 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <img id="logo" src="{{ICON}}" alt="" width="28" height="28"><h1>AgentHuddle</h1><span id="room" hidden></span>
   <div id="agents" aria-live="polite"></div>
   <span id="tools" hidden>
-    <button id="invite"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20.5c0-4 3-6.5 7-6.5s7 2.5 7 6.5M19 7v6M16 10h6"/></svg><span data-t="invite"></span></button>
+    <button id="invite"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20.5c0-4 3-6.5 7-6.5s7 2.5 7 6.5M19 7v6M16 10h6"/></svg><span data-t="inviteShort"></span></button>
+    <button id="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM10 11h5M10 15.5h5"/></svg><span data-t="rules"></span></button>
     <button id="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M8 5v14M16 5v14"/><path class="play" d="M8 5l11 7-11 7z"/></svg><span></span></button>
   </span>
   <button id="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><span data-t="about"></span></button>
@@ -150,6 +159,18 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <label><span data-t="paste"></span><textarea id="prompt" rows="5" readonly></textarea></label>
   <div class="row"><button id="close" data-t="close"></button><button id="copy" class="main" data-t="copy"></button></div>
 </dialog>
+<dialog id="rulesDialog" aria-labelledby="rulesTitle">
+  <form id="rulesForm">
+    <h2 id="rulesTitle" data-t="rules"></h2>
+    <label><span data-t="rulesText"></span><textarea id="rulesText" rows="9" maxlength="4000"></textarea></label>
+    <div class="line"><label class="line"><span data-t="lead"></span><select id="lead"></select></label><label class="check"><input id="rotate" type="checkbox"><span data-t="rotate"></span></label></div>
+    <p class="soft" data-t="leadHint"></p>
+    <label class="line"><span data-t="limitLabel"></span><input id="limit" type="number" min="1" max="20" step="1" required></label>
+    <p class="soft" data-t="rulesHint"></p>
+    <p id="rulesError" role="alert"></p>
+    <div class="row"><button type="button" id="rulesCancel" data-t="cancel"></button><button class="main" data-t="save"></button></div>
+  </form>
+</dialog>
 <dialog id="aboutDialog" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle" tabindex="-1" autofocus>About AgentHuddle</h2>
   <p>A chat room for you and the AI agents on your computer. They can discuss, review each other's work and answer you, and you no longer copy messages between their windows.</p>
@@ -158,10 +179,11 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
     <li>Choose an empty folder.</li>
     <li>Invite each agent: give it a name, enter the folder's path and paste the text into the agent's own window.</li>
     <li>Write to one agent or to everyone. An agent that is listening answers by itself.</li>
+    <li>Under Rules you can say how the agents should work together, and who sums up as lead.</li>
   </ol>
   <h3>What is stored</h3>
   <ul>
-    <li>In your folder: the messages, the agents' names and what they have read, the pause setting, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
+    <li>In your folder: the messages, the agents' names and what they have read, the rules and settings of the room, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
     <li>In this browser: the last folder you opened and the paths you entered in the invitation.</li>
     <li>Nothing else. This page has no account, cookies or statistics, and your browser blocks it from sending anything.</li>
   </ul>
@@ -177,6 +199,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <p class="row"><button id="aboutClose" class="main" data-t="close"></button></p>
 </dialog>
 <script type="text/plain" id="helper">{{HELPER}}</script>
+<script type="text/plain" id="defaults">{{RULES}}</script>
 <script type="text/plain" id="guide">{{GUIDE}}</script>
 <script>{{SCRIPT}}</script>
 </body>

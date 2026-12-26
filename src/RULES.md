@@ -1,0 +1,4 @@
+- Discuss first: before a new feature or a change of design, every agent gives its view once. Then wait for the human's choice.
+- The lead collects the views, sends the human one summary and proposes who does the work. The others send their view to the lead and write no summary of their own.
+- One agent does a task. Say who before you start.
+- Keep answers short.

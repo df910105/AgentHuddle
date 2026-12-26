@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { isFor, parseMessage, readMessages, sendMessage, waitForMessages } from "../src/huddle.mjs";
+import { isFor, leadOf, newRules, parseMessage, readMessages, sendMessage, waitForMessages } from "../src/huddle.mjs";
 
 const room = () => fs.mkdtempSync(path.join(os.tmpdir(), "huddle-"));
 let count = 0;
@@ -75,4 +75,45 @@ test("two agents talk through the command line", async () => {
   await ended;
   assert.match(heard, /a -> b/);
   assert.match(heard, /Review `x\.ts` \u2713/);
+});
+
+test("the lead changes every day, or stays when the human wants that", () => {
+  const names = ["claude", "antigravity", "codex"];
+  const daily = { lead: "antigravity", leadDay: "2026-12-30", rotate: true };
+  const days = ["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"];
+  assert.deepEqual(days.map((day) => leadOf(daily, names, day)), ["codex", "antigravity", "claude", "codex", "antigravity"]);
+  assert.equal(leadOf({ ...daily, rotate: false }, names, "2027-01-01"), "antigravity");
+  assert.equal(leadOf({ ...daily, lead: "" }, names, "2027-01-01"), "");
+  assert.ok(names.includes(leadOf({ lead: null, leadDay: "", rotate: true }, names, "2027-01-01")));
+  assert.equal(leadOf(daily, [], "2027-01-01"), "");
+});
+
+test("an agent gets the rules once, and again after a change", () => {
+  const folder = room();
+  sendMessage(folder, { from: "a", to: "human", text: "x" });
+  fs.mkdirSync(path.join(folder, "agents"));
+  fs.writeFileSync(path.join(folder, "RULES.md"), "- Be kind.\n");
+  assert.match(newRules(folder, "a"), /Be kind[\s\S]*Lead today: a\. .*at most 4/);
+  assert.equal(newRules(folder, "a"), "");
+  assert.match(newRules(folder, "b"), /Be kind/);
+  fs.writeFileSync(path.join(folder, "settings.json"), '{"limit":7,"lead":""}');
+  assert.match(newRules(folder, "a"), /Lead today: nobody\. .*at most 7/);
+});
+
+test("the human's limit counts, and a broken one falls back to four", () => {
+  for (const [limit, sends] of [[2, 2], [0, 4], [999, 4], ['"x"', 4]]) {
+    const folder = room();
+    fs.writeFileSync(path.join(folder, "settings.json"), `{"limit":${limit}}`);
+    for (let i = 0; i < sends; i++) sendMessage(folder, { from: "a", to: "human", text: "x" });
+    assert.throws(() => sendMessage(folder, { from: "a", to: "human", text: "x" }), /wait for the human/);
+  }
+});
+
+test("page and helper choose the lead in the same way", () => {
+  const part = (name) => {
+    const text = fs.readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8").replace(/\r\n/g, "\n").replace("export function leadOf", "function leadOf");
+    return text.slice(text.indexOf("function leadOf"), text.indexOf("\n", text.indexOf("const localDay")));
+  };
+  assert.ok(part("page.js").length > 300);
+  assert.equal(part("page.js"), part("huddle.mjs"));
 });

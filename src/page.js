@@ -8,7 +8,7 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume",
+  about: "About", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
@@ -16,16 +16,33 @@ const TEXT = {
   listening: "listening", working: "working", away: "away",
   notEmpty: "This folder already has other files in it. Choose an empty folder.",
   failed: "That did not work: {0}", paused: "Paused. The agents cannot send messages.",
+  rules: "Rules", rulesText: "Rules for the agents in this room", lead: "Lead today", nobody: "Nobody", rotate: "Another agent every day",
+  leadHint: "The lead collects the views of the others and gives you one summary.", limitLabel: "Agent messages in a row before they wait for you (1 to 20)",
+  rulesHint: "The agents get changes with their next message. Rules never give permission to push, delete or publish.", save: "Save", cancel: "Cancel",
+  saved: "Saved. The agents get the rules with their next message.",
   limit: "The agents have sent {0} messages in a row and now wait for you.", empty: "No agent here yet. Invite one to begin.",
 };
 const $ = (id) => document.getElementById(id);
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 let room = null;
-let settings = { paused: false, limit: 4 };
+let settings = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true };
 let messages = [];
 let known = new Set();
 let agents = new Map();
 let previous = null;
+let lead = "";
+
+// The agent that sums up today. With daily turns the next name in the alphabet follows every day.
+// settings.lead: a name, "" for nobody, null as long as the human has not chosen. huddle.mjs has the same function.
+function leadOf({ lead, leadDay, rotate }, names, today) {
+  if (lead === "" || !names.length) return "";
+  if (!rotate && lead) return lead;
+  const sorted = [...names].sort();
+  const days = rotate ? Math.round((Date.parse(today) - (Date.parse(leadDay) || 0)) / 86400000) : 0;
+  const at = Math.max(0, sorted.indexOf(lead)) + days;
+  return sorted[((at % sorted.length) + sorted.length) % sorted.length];
+}
+const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 
 const t = (key, ...values) => TEXT[key].replace(/\{(\d)\}/g, (_, i) => values[i]);
 
@@ -73,6 +90,8 @@ async function enter(folder) {
   await folder.getDirectoryHandle("agents", { create: true });
   if (names.includes("settings.json")) settings = { ...settings, ...JSON.parse(await read(folder, "settings.json")) };
   else await write(folder, "settings.json", JSON.stringify(settings));
+  if (!Number.isInteger(settings.limit) || settings.limit < 1 || settings.limit > 20) settings.limit = 4;
+  if (!names.includes("RULES.md")) await write(folder, "RULES.md", $("defaults").textContent);
   await write(folder, "HUDDLE.md", $("guide").textContent);
   await write(folder, "huddle.mjs", $("helper").textContent);
   room = folder;
@@ -121,8 +140,10 @@ async function refresh(folder) {
     }
   }
   for (const { from } of messages) if (from !== "human" && !found.has(from)) found.set(from, "away");
-  const changed = JSON.stringify([...found]) !== JSON.stringify([...agents]);
+  const leading = leadOf(settings, [...found.keys()], localDay());
+  const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]);
   agents = found;
+  lead = leading;
   if (fresh.length || changed) draw(fresh.length > 0);
 }
 
@@ -208,7 +229,7 @@ function draw(scroll) {
       const picture = face(name);
       picture.append(element("i", `dot ${known}`));
       const label = element("span", "", name);
-      label.append(element("small", "", t(known)));
+      label.append(element("small", "", name === lead ? `${t(known)} · ★ lead` : t(known)));
       item.append(picture, label);
       return item;
     }),
@@ -301,6 +322,43 @@ $("invite").onclick = () => {
   $("path").value = localStorage.getItem(`huddle-path:${room.name}`) ?? "";
   drawPrompt();
   $("dialog").showModal();
+};
+$("rules").onclick = attempt(async () => {
+  let text = "";
+  try {
+    text = await read(room, "RULES.md");
+  } catch (error) {
+    if (error.name !== "NotFoundError") throw error;
+  }
+  $("rulesText").value = text;
+  $("rulesError").textContent = "";
+  $("limit").value = settings.limit;
+  const names = [...new Set([...agents.keys(), lead])].filter(Boolean).sort();
+  $("lead").replaceChildren(new Option(t("nobody"), ""), ...names.map((name) => new Option(name, name)));
+  $("lead").value = lead;
+  $("lead").disabled = !names.length;
+  $("rotate").checked = settings.rotate;
+  $("rotate").disabled = !lead;
+  $("rulesDialog").showModal();
+});
+$("lead").onchange = () => ($("rotate").disabled = !$("lead").value);
+$("rulesCancel").onclick = () => $("rulesDialog").close();
+$("rulesForm").onsubmit = async (event) => {
+  event.preventDefault();
+  try {
+    const next = { ...settings, limit: Number($("limit").value) };
+    // Without agents there is nobody to choose yet: keep the daily turns.
+    if (!$("lead").disabled) Object.assign(next, { lead: $("lead").value, leadDay: localDay(), rotate: $("rotate").checked });
+    await write(room, "RULES.md", `${$("rulesText").value.trim()}\n`);
+    await write(room, "settings.json", JSON.stringify(next));
+    settings = next;
+    lead = leadOf(settings, [...agents.keys()], localDay());
+    $("rulesDialog").close();
+    draw();
+    notice(t("saved"));
+  } catch (error) {
+    $("rulesError").textContent = t("failed", error.message);
+  }
 };
 $("about").onclick = () => $("aboutDialog").showModal();
 $("aboutClose").onclick = () => $("aboutDialog").close();

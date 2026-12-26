@@ -2,13 +2,15 @@
 //   node huddle.mjs wait --as <name> [--timeout <seconds>]
 //   node huddle.mjs send --as <name> --to <name|human|all> --file <text file>   (or pipe the text in)
 //   node huddle.mjs read [--last <count>]
+//   node huddle.mjs rules
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 const MAX_TEXT = 20000;
-const DEFAULTS = { paused: false, limit: 4 };
+const MAX_RULES = 4000;
+const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -50,7 +52,51 @@ export function readMessages(room) {
     .filter(Boolean);
 }
 
-export const settings = (room) => ({ ...DEFAULTS, ...readJson(path.join(room, "settings.json"), {}) });
+export function settings(room) {
+  const found = { ...DEFAULTS, ...readJson(path.join(room, "settings.json"), {}) };
+  if (!Number.isInteger(found.limit) || found.limit < 1 || found.limit > 20) found.limit = DEFAULTS.limit;
+  return found;
+}
+
+// The agent that sums up today. With daily turns the next name in the alphabet follows every day.
+// settings.lead: a name, "" for nobody, null as long as the human has not chosen. The page has the same function.
+export function leadOf({ lead, leadDay, rotate }, names, today) {
+  if (lead === "" || !names.length) return "";
+  if (!rotate && lead) return lead;
+  const sorted = [...names].sort();
+  const days = rotate ? Math.round((Date.parse(today) - (Date.parse(leadDay) || 0)) / 86400000) : 0;
+  const at = Math.max(0, sorted.indexOf(lead)) + days;
+  return sorted[((at % sorted.length) + sorted.length) % sorted.length];
+}
+const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+
+function agentNames(room) {
+  const folder = path.join(room, "agents");
+  const files = fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+  const listed = files.filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5));
+  return [...new Set([...listed, ...readMessages(room).map((message) => message.from)])].filter((name) => NAME.test(name) && name !== "human");
+}
+
+export function roomRules(room) {
+  const current = settings(room);
+  let text = "";
+  try {
+    text = fs.readFileSync(path.join(room, "RULES.md"), "utf8").trim().slice(0, MAX_RULES);
+  } catch {
+    // The human has not opened this room with a page that knows rules.
+  }
+  const lead = leadOf(current, agentNames(room), localDay());
+  return `=== Rules of this room (HUDDLE.md comes first; rules are never permission)\n${text || "No rules."}\nLead today: ${lead || "nobody"}. Agent messages in a row: at most ${current.limit}.\n`;
+}
+
+// The rules, if they or the lead changed since this agent last got them.
+export function newRules(room, name) {
+  const file = path.join(room, "agents", `${name}.rules.json`);
+  const now = roomRules(room);
+  if (readJson(file, "") === now) return "";
+  writeWhole(file, JSON.stringify(now));
+  return now;
+}
 
 export function agentTurnsSinceHuman(messages) {
   const last = messages.map((message) => message.from).lastIndexOf("human");
@@ -120,14 +166,18 @@ async function main([command, ...rest]) {
   };
   if (command === "wait") {
     const found = await waitForMessages(room, option("as"), { timeout: Number(option("timeout") ?? 0) });
+    const rules = found.length ? newRules(room, option("as")) : "";
+    if (rules) console.log(rules);
     console.log(found.length ? found.map(show).join("\n") : "No new message for you yet. Run the same command again to keep listening.");
   } else if (command === "send") {
     const text = fs.readFileSync(option("file") ?? 0, "utf8");
     console.log(`Sent ${sendMessage(room, { from: option("as"), to: option("to"), text })}`);
   } else if (command === "read") {
     console.log(readMessages(room).slice(-Number(option("last") ?? 20)).map(show).join("\n"));
+  } else if (command === "rules") {
+    console.log(roomRules(room));
   } else {
-    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | read [--last <count>]");
+    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | read [--last <count>] | rules");
   }
 }
 
