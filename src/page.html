@@ -16,6 +16,8 @@ body { margin: 0; height: 100dvh; display: flex; flex-direction: column; backgro
 header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
 #logo { display: block; margin-right: -6px; }
 h1 { font-size: 1.15rem; font-weight: 750; letter-spacing: -.01em; margin: 0; }
+#room { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: -6px; color: var(--soft); }
+#room::before { content: "/"; margin-right: 10px; opacity: .6; }
 h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -.01em; margin: 0 0 10px; }
 button, select, input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; }
 button { cursor: pointer; font-weight: 550; }
@@ -97,12 +99,12 @@ dialog li::marker { color: var(--link); font-weight: 700; }
 dialog label { display: block; margin: 14px 0; font-weight: 600; }
 dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--bg); font-weight: 400; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
-@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .scene { min-height: 0; order: -1; padding: 22px 18px 30px; } .message { margin-right: 0; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #tools { margin-left: auto; } }
+@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .scene { min-height: 0; order: -1; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #tools { margin-left: auto; } }
 </style>
 </head>
 <body>
 <header>
-  <img id="logo" src="{{ICON}}" alt="" width="28" height="28"><h1>AgentHuddle</h1>
+  <img id="logo" src="{{ICON}}" alt="" width="28" height="28"><h1>AgentHuddle</h1><span id="room" hidden></span>
   <div id="agents" aria-live="polite"></div>
   <span id="tools" hidden>
     <button id="invite" data-t="invite"></button>

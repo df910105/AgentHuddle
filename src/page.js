@@ -81,6 +81,9 @@ async function enter(folder) {
   $("messages").replaceChildren();
   store("readwrite", (rooms) => rooms.put(folder, "last")).catch(() => {});
   $("start").hidden = true;
+  $("room").textContent = $("room").title = folder.name;
+  $("room").hidden = false;
+  document.title = `${folder.name} · AgentHuddle`;
   $("tools").hidden = $("form").hidden = false;
   draw();
   watch(folder);
