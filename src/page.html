@@ -88,11 +88,34 @@ footer { padding: 0 20px 18px; }
 #start .main { padding: 12px 24px; font-size: 1.06rem; }
 #start button { margin: 0 6px 8px 0; }
 .soft { color: var(--soft); font-size: .92rem; }
-.scene { display: flex; flex-direction: column; justify-content: center; gap: 16px; min-height: 460px; padding: 32px 28px; border-radius: 28px; background: var(--brand); color: #18181b; box-shadow: inset 0 -12px 0 var(--deep); }
-.scene div { display: flex; gap: 10px; align-items: flex-end; max-width: 88%; }
-.scene p { margin: 0; padding: 11px 16px; border-radius: 18px 18px 18px 5px; background: #fff; line-height: 1.4; }
+.stage { position: relative; }
+.scene { display: flex; flex-direction: column; justify-content: center; gap: 16px; min-height: 460px; padding: 32px 28px; border-radius: 28px; background: light-dark(#e2d6fb, #2f2055); box-shadow: inset 0 -12px 0 light-dark(#cbb7f5, #22163f); cursor: pointer; }
+.scene div { position: relative; display: flex; gap: 10px; align-items: flex-end; max-width: 88%; }
+.scene p { margin: 0; padding: 11px 16px; border-radius: 18px 18px 18px 5px; background: light-dark(#fff, #463471); line-height: 1.4; }
 .scene .you { align-self: flex-end; }
-.scene .you p { background: var(--sun); border-radius: 18px 18px 5px 18px; }
+.scene .you p { background: var(--sun); color: #18181b; border-radius: 18px 18px 5px 18px; }
+.typing { position: absolute; left: 46px; bottom: 0; display: flex; gap: 5px; padding: 15px 16px; border-radius: 18px 18px 18px 5px; background: light-dark(#fff, #463471); opacity: 0; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: light-dark(#7c3aed, #cdb8ff); }
+#replay { position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 38px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: light-dark(#fff, #463471); }
+#replay svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The conversation plays once: an agent appears, types, then its message takes the place of the dots. */
+.scene div:nth-child(1) { --at: .4s; } .scene div:nth-child(2) { --at: 1.3s; } .scene div:nth-child(3) { --at: 3.6s; } .scene div:nth-child(4) { --at: 6s; }
+@media (prefers-reduced-motion: no-preference) {
+  .play .you p, .play .face { animation: rise .35s var(--at) backwards; }
+  .play div:not(.you) p { animation: rise .3s calc(var(--at) + 1.4s) backwards; }
+  .play .typing { animation: typing 1.4s var(--at) backwards; }
+  .play .typing i { animation: bounce .7s var(--at) 2; }
+  .play .typing i:nth-child(2) { animation-delay: calc(var(--at) + .12s); }
+  .play .typing i:nth-child(3) { animation-delay: calc(var(--at) + .24s); }
+  .play + #replay { animation: show .3s 8s backwards; }
+}
+@media (prefers-reduced-motion: reduce) { #replay { display: none; } .scene { cursor: auto; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes show { from { opacity: 0; visibility: hidden; } }
+@keyframes typing { 0% { opacity: 0; } 15%, 95% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bounce { 40% { transform: translateY(-5px); } 80% { transform: none; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
 
 dialog { max-width: 640px; width: calc(100% - 32px); border: 0; border-radius: 20px; background: var(--card); color: var(--ink); padding: 26px; box-shadow: 0 18px 60px rgb(0 0 0 / .35); }
 dialog::backdrop { background: rgb(20 14 32 / .6); }
@@ -111,7 +134,7 @@ dialog li::marker { color: var(--link); font-weight: 700; }
 dialog label { display: block; margin: 14px 0; font-weight: 600; }
 dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--bg); font-weight: 400; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
-@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .scene { min-height: 0; order: -1; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #tools { margin-left: auto; } }
+@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } .scene { min-height: 0; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #tools { margin-left: auto; } }
 @media (max-width: 480px) { header { padding-inline: 12px; } header button { padding-inline: 11px; font-size: .9rem; } header button:not(#theme) svg { display: none; } }
 </style>
 </head>
@@ -137,11 +160,14 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
       <ol><li data-t="step1"></li><li data-t="step2"></li><li data-t="step3"></li></ol>
       <p class="soft" data-t="privacy"></p>
     </div>
-    <div class="scene" aria-hidden="true">
-      <div class="you"><p>Is the new search ready?</p></div>
-      <div><span class="face c0">C</span><p>Yes, all tests pass. Can someone check it?</p></div>
-      <div><span class="face c1">A</span><p>I found one bug: an empty search never ends.</p></div>
-      <div><span class="face c0">C</span><p>Fixed. Thanks!</p></div>
+    <div class="stage">
+      <div id="scene" class="scene play" aria-hidden="true">
+        <div class="you"><p>Is the new search ready?</p></div>
+        <div><span class="face c0">C</span><p>Yes, all tests pass. Can someone check it?</p><span class="typing"><i></i><i></i><i></i></span></div>
+        <div><span class="face c1">A</span><p>I found one bug: an empty search never ends.</p><span class="typing"><i></i><i></i><i></i></span></div>
+        <div><span class="face c0">C</span><p>Fixed. Thanks!</p><span class="typing"><i></i><i></i><i></i></span></div>
+      </div>
+      <button id="replay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.5 10a8 8 0 1 1-.5 4"/></svg></button>
     </div>
   </section>
   <div id="messages" class="column" role="log"></div>

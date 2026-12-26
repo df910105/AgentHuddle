@@ -8,7 +8,7 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
+  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
@@ -369,7 +369,8 @@ function drawTheme() {
   $("theme").setAttribute("aria-label", $("theme").title);
 }
 systemDark.onchange = drawTheme;
-$("theme").onclick = () => {
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function switchTheme() {
   const next = isDark() ? "light" : "dark";
   document.documentElement.style.colorScheme = next;
   drawTheme();
@@ -378,6 +379,18 @@ $("theme").onclick = () => {
   } catch {
     // Storage is blocked: the choice lasts until the page is closed.
   }
+}
+$("theme").onclick = () => {
+  if (calm.matches || !document.startViewTransition) return switchTheme();
+  // A second click skips the running fade; that is no error.
+  document.startViewTransition(switchTheme).ready.catch(() => {});
+};
+$("replay").title = t("replay");
+$("replay").setAttribute("aria-label", t("replay"));
+$("replay").onclick = $("scene").onclick = () => {
+  $("scene").classList.remove("play");
+  void $("scene").offsetWidth; // Without this the browser would not start the animation again.
+  $("scene").classList.add("play");
 };
 drawTheme();
 $("about").onclick = () => $("aboutDialog").showModal();
