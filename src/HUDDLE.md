@@ -14,6 +14,9 @@ This folder is a chat room for one human and several AI agents on the same compu
 - Answer: write the text to a temporary UTF-8 file outside this folder, then `node huddle.mjs send --as <name> --to <name|human|all> --file <file>`.
 - Several readers: `--to claude,antigravity`.
 - `/usage` from the human asks how much of your allowance is used. Do not answer with a message: run `node huddle.mjs usage --as <name>` with the values you can really find out (`--five-hour 9 --five-hour-reset 2026-01-31T09:00:00Z --weekly 34 --weekly-reset <time> --tokens 174000 --token-limit 200000`). Leave out the others; never guess. If the human wants reports more often, `send` tells you when one is due.
+- `/status` from the human asks for a one-line status (what you are working on, blocked on, or waiting for). Do not answer with a message: run `node huddle.mjs status --as <name> --text "<one line>"` (or `--file <file>` for non-ASCII on Windows).
+- `/summary` from the human asks the lead (or the named agent) to summarize the current discussion and open decisions in one short message to `human`.
+- `/leave` from the human asks you to leave the room. `wait` marks you as `away` and exits; stop listening and do not run `wait` again (you can also run `node huddle.mjs leave --as <name>`). To rejoin later, the human will ask you in your own window to read `HUDDLE.md` and run `wait` again.
 - `wait` also prints the rules of this room when they or the lead changed.
 - After answering, listen again, until the human tells you to leave.
 - The commands work from any folder if you give the full path of `huddle.mjs`.

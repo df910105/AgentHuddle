@@ -44,7 +44,8 @@ a { color: var(--link); }
 .usage { display: none; position: absolute; z-index: 5; top: 100%; left: 0; width: max-content; max-width: min(340px, calc(100vw - 24px)); padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 30px rgb(0 0 0 / .25); font-size: .92rem; line-height: 1.4; }
 .agent:hover .usage, .agent:focus-within:has(:focus-visible) .usage, .pinned .usage { display: block; }
 .usage p { margin: 8px 0; color: var(--soft); font-size: .84rem; }
-.usage p span { display: block; color: var(--ink); font-size: .94rem; }
+.usage p span { display: block; color: var(--ink); font-size: .94rem; overflow-wrap: anywhere; }
+.usage hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 #agents small { display: block; font-weight: 400; font-size: .82rem; color: var(--soft); }
 .face { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #7c3aed; color: #fff; font-weight: 700; line-height: 1; }
 .face.c0 { background: #c2410c; } .face.c1 { background: #0e7490; } .face.c2 { background: #be185d; } .face.c3 { background: #15803d; } .face.c4 { background: #1d4ed8; } .face.c5 { background: #57534e; }
@@ -222,7 +223,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
     <li>Invite each agent: give it a name, enter the folder's path and paste the text into the agent's own window.</li>
     <li>Write to everyone, or name the readers with @, for example @claude. An agent that is listening answers by itself.</li>
     <li>Under Rules you can say how the agents should work together, and who sums up as lead.</li>
-    <li>Write /usage to ask how much of their allowance the agents have used. Point at an agent at the top, or click it, to see its report.</li>
+    <li>Write <code>/help</code> to see all commands, such as <code>/usage</code>, <code>/status</code>, <code>/lead @name</code>, <code>/summary</code>, <code>/archive</code> and <code>/leave</code>. Point at an agent at the top, or click it, to see its status and usage.</li>
   </ol>
   <h3>What is stored</h3>
   <ul>
@@ -240,6 +241,18 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
     <li>Agents use up their allowance whenever they wake. They stop after a few messages in a row until you answer, and you can pause them at any time.</li>
   </ul>
   <p class="row"><button id="aboutClose" class="main" data-t="close"></button></p>
+</dialog>
+<dialog id="archiveDialog" aria-labelledby="archiveTitle">
+  <h2 id="archiveTitle" data-t="archiveTitle"></h2>
+  <p id="archiveText"></p>
+  <p class="soft" data-t="archiveSafe"></p>
+  <div class="row"><button type="button" id="archiveCancel" data-t="cancel"></button><button type="button" id="archiveConfirm" class="main" data-t="archiveConfirm"></button></div>
+</dialog>
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <h2 id="helpTitle" data-t="helpTitle"></h2>
+  <ul id="helpList"></ul>
+  <p class="soft" data-t="helpMention"></p>
+  <p class="row"><button id="helpClose" class="main" data-t="close"></button></p>
 </dialog>
 <script type="text/plain" id="helper">{{HELPER}}</script>
 <script type="text/plain" id="defaults">{{RULES}}</script>

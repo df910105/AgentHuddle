@@ -21,8 +21,31 @@ const TEXT = {
   rulesHint: "The agents get changes with their next message. Rules never give permission to push, delete or publish.", save: "Save", cancel: "Cancel",
   saved: "Saved. The agents get the rules with their next message.",
   limit: "The agents have sent {0} messages in a row and now wait for you.",
-  to: "To {0}", usageAbout: "Ask how much of their allowance the agents have used", noAgent: "There is no agent called “{0}” here.",
+  to: "To {0}", roomCommand: "Room command (not sent to agents)",
+  usageAbout: "Ask how much of their allowance the agents have used",
+  statusAbout: "Ask each agent for a one-line status",
+  leadAbout: "Change today's lead (/lead @name or /lead nobody)",
+  leaveAbout: "Ask all or one agent to stop listening and leave",
+  archiveAbout: "Move current messages into an archive subfolder",
+  summaryAbout: "Ask the lead to summarize the current discussion",
+  helpAbout: "List all commands",
+  noAgent: "There is no agent called “{0}” here.",
   usageAsked: "Asked. Point at an agent at the top to see its usage; it updates as soon as the agent answers.",
+  statusAsked: "Asked. Point at an agent at the top to see its status; it updates as soon as the agent answers.",
+  leaveAsked: "Asked {0} to leave. To bring an agent back later, invite it again or ask it in its own window to rejoin.",
+  summaryAsked: "Asked {0} for a summary.",
+  statusOf: "Status", noStatus: "No status yet. Write /status to ask.", statusUpdated: "Updated {0}",
+  leadCurrent: "Lead today: {0}. Write /lead @name or /lead nobody to change it.",
+  leadSet: "Lead set to {0}. Agents get this with their next message.",
+  leadSetRotate: "Lead today: {0}. Tomorrow: {1} (daily rotation). Agents get this with their next message.",
+  leadNobody: "Lead set to nobody. Agents get this with their next message.",
+  archiveTitle: "Archive current messages?",
+  archiveBody: "Move {0} messages from messages/ into a new subfolder under archive/. Nothing is deleted.",
+  archiveSafe: "Each message is copied and verified before the original is moved out of messages/. Listening agents stay unaffected.",
+  archiveConfirm: "Archive", archiveEmpty: "There are no messages to archive.",
+  archived: "Moved {0} messages to archive/{1}.",
+  helpTitle: "Commands",
+  helpMention: "Type @name anywhere to address one or more agents, or leave it out to write to everyone.",
   usageOf: "Usage of {0}", fiveHour: "5-hour limit", weekly: "Weekly limit", tokens: "This conversation", unknown: "Not available",
   used: "{0}% used", resets: "resets {0}", wasReset: "old number, reset {0}", tokenCount: "{0} tokens", tokenOf: "{0} of {1} tokens",
   reported: "Reported {0}", noReport: "No report yet. Write /usage to ask.",
@@ -38,6 +61,8 @@ let messages = [];
 let known = new Set();
 let agents = new Map();
 let usage = new Map();
+let status = new Map();
+let archiving = false;
 let pinned = ""; // the agent whose usage stays open after a click
 let choices = [];
 let choice = 0;
@@ -115,6 +140,7 @@ async function enter(folder) {
   known = new Set();
   agents = new Map();
   usage = new Map();
+  status = new Map();
   pinned = "";
   $("messages").replaceChildren();
   store("readwrite", (rooms) => rooms.put(folder, "last")).catch(() => {});
@@ -128,6 +154,7 @@ async function enter(folder) {
 }
 
 async function refresh(folder) {
+  if (archiving) return;
   const box = await folder.getDirectoryHandle("messages");
   const fresh = [];
   for await (const name of box.keys()) if (name.endsWith(".md") && !known.has(name)) fresh.push(name);
@@ -148,6 +175,7 @@ async function refresh(folder) {
   const people = await folder.getDirectoryHandle("agents");
   const found = new Map();
   const reports = new Map();
+  const statuses = new Map();
   for await (const name of people.keys()) {
     if (name.endsWith(".usage.json")) {
       const owner = name.slice(0, -11);
@@ -155,6 +183,16 @@ async function refresh(folder) {
         reports.set(owner, usageLines(JSON.parse(await read(people, name))));
       } catch {
         if (usage.has(owner)) reports.set(owner, usage.get(owner));
+      }
+      continue;
+    }
+    if (name.endsWith(".status.json")) {
+      const owner = name.slice(0, -12);
+      try {
+        const parsed = statusEntry(JSON.parse(await read(people, name)));
+        if (parsed) statuses.set(owner, parsed);
+      } catch {
+        if (status.has(owner)) statuses.set(owner, status.get(owner));
       }
       continue;
     }
@@ -169,9 +207,10 @@ async function refresh(folder) {
   }
   for (const { from } of messages) if (from !== "human" && !found.has(from)) found.set(from, "away");
   const leading = leadOf(settings, [...found.keys()], localDay());
-  const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]) || JSON.stringify([...reports]) !== JSON.stringify([...usage]);
+  const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]) || JSON.stringify([...reports]) !== JSON.stringify([...usage]) || JSON.stringify([...statuses]) !== JSON.stringify([...status]);
   agents = found;
   usage = reports;
+  status = statuses;
   lead = leading;
   if (fresh.length || changed) draw(fresh.length > 0);
 }
@@ -208,17 +247,49 @@ function usageLines(report) {
   return { lines: [[t("fiveHour"), limit("fiveHour")], [t("weekly"), limit("weekly")], [t("tokens"), tokens]], at: time("at") };
 }
 
+function statusEntry(report) {
+  if (typeof report?.text !== "string") return null;
+  const text = report.text.replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!text) return null;
+  const at = new Date(Number.isFinite(report?.at) ? report.at : NaN);
+  const time = isNaN(at) ? "" : at.toLocaleString("en", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  return { text, at: time };
+}
+
 // Who a text is for: the agents named with @, otherwise everyone. Names inside `code` do not count.
 function mentioned(text) {
   const plain = text.replace(/```[\s\S]*?```|`[^`\n]*`/g, " ");
   const names = [...plain.matchAll(/(?<![\w.+-])[@＠]([a-z0-9][a-z0-9-]*)/gi)].map((found) => found[1].toLowerCase());
   return [...new Set(names)].filter((name) => agents.has(name));
 }
-const COMMANDS = { "/usage": "usageAbout" };
+const COMMANDS = {
+  "/usage": "usageAbout",
+  "/status": "statusAbout",
+  "/lead": "leadAbout",
+  "/leave": "leaveAbout",
+  "/archive": "archiveAbout",
+  "/summary": "summaryAbout",
+  "/help": "helpAbout",
+};
 const USAGE = /^[/／]usage(?:\s+[@＠]?(\S+))?\s*$/i;
+const STATUS = /^[/／]status(?:\s+[@＠]?(\S+))?\s*$/i;
+const LEAD = /^[/／]lead(?:\s+[@＠]?(\S+))?\s*$/i;
+const LEAVE = /^[/／]leave(?:\s+[@＠]?(\S+))?\s*$/i;
+const ARCHIVE = /^[/／]archive\s*$/i;
+const SUMMARY = /^[/／]summary(?:\s+([\s\S]*))?$/i;
+const HELP = /^[/／]help\s*$/i;
+const isLocalCommand = (text) => LEAD.test(text) || ARCHIVE.test(text) || HELP.test(text);
 function receivers(text) {
-  const named = text.trim().match(USAGE)?.[1]?.toLowerCase();
-  return (agents.has(named) ? [named] : mentioned(text)).join(", ") || "all";
+  const trimmed = text.trim();
+  const target = (trimmed.match(USAGE) ?? trimmed.match(STATUS) ?? trimmed.match(LEAVE))?.[1]?.toLowerCase();
+  if (target && agents.has(target)) return target;
+  const named = mentioned(text);
+  if (named.length) return named.join(", ");
+  if (SUMMARY.test(trimmed) && lead && agents.has(lead)) return lead;
+  return "all";
+}
+function targetLabel(text) {
+  return isLocalCommand(text.trim()) ? t("roomCommand") : t("to", who(receivers(text)));
 }
 
 // The list that opens while the human types "/" at the beginning or "@" anywhere.
@@ -253,7 +324,7 @@ function drawChoices() {
   $("text").setAttribute("aria-expanded", choices.length > 0);
   if (choices.length) $("text").setAttribute("aria-activedescendant", `choice${choice}`);
   else $("text").removeAttribute("aria-activedescendant");
-  $("to").textContent = t("to", who(receivers($("text").value)));
+  $("to").textContent = targetLabel($("text").value);
 }
 function take(i) {
   const at = $("text").selectionStart;
@@ -343,6 +414,12 @@ function draw(scroll) {
       button.append(picture, label);
       const card = element("div", "usage");
       card.id = `usage-${name}`;
+      const current = status.get(name);
+      const statusBlock = element("p", "", t("statusOf"));
+      statusBlock.append(element("span", "", current ? current.text : t("noStatus")));
+      card.append(statusBlock);
+      if (current?.at) card.append(element("small", "", t("statusUpdated", current.at)));
+      card.append(element("hr"));
       card.append(element("b", "", t("usageOf", name)));
       const report = usage.get(name);
       for (const [key, value] of report?.lines ?? []) {
@@ -358,7 +435,7 @@ function draw(scroll) {
   // The row was drawn anew: give the keyboard its place back.
   if (focused) $("agents").querySelector(`[data-agent="${focused}"]`)?.focus();
   $("invite").className = agents.size ? "" : "main";
-  $("to").textContent = t("to", who(receivers($("text").value)));
+  $("to").textContent = targetLabel($("text").value);
 
   const list = $("messages");
   const nearEnd = $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
@@ -388,7 +465,46 @@ function draw(scroll) {
   if (scroll && nearEnd) $("scroll").scrollTop = $("scroll").scrollHeight;
 
   const turns = messages.length - 1 - messages.map((message) => message.from).lastIndexOf("human");
-  notice(settings.paused ? t("paused") : !agents.size ? t("empty") : turns >= settings.limit ? t("limit", turns) : turns === 0 && messages.length && USAGE.test(messages.at(-1).text) ? t("usageAsked") : "");
+  const lastMsg = messages.at(-1);
+  const cmdHint = turns === 0 && lastMsg
+    ? USAGE.test(lastMsg.text) ? t("usageAsked")
+    : STATUS.test(lastMsg.text) ? t("statusAsked")
+    : LEAVE.test(lastMsg.text) ? t("leaveAsked", who(lastMsg.to))
+    : SUMMARY.test(lastMsg.text) ? t("summaryAsked", who(lastMsg.to))
+    : "" : "";
+  notice(settings.paused ? t("paused") : !agents.size ? t("empty") : turns >= settings.limit ? t("limit", turns) : cmdHint);
+}
+
+// Moves messages/ into archive/<timestamp>/ by copying, verifying byte-for-byte text equality, then removing each original.
+async function archiveMessages(folder) {
+  const box = await folder.getDirectoryHandle("messages");
+  const files = [];
+  for await (const name of box.keys()) if (name.endsWith(".md")) files.push(name);
+  files.sort();
+  if (!files.length) return { count: 0, folderName: "" };
+  const archiveRoot = await folder.getDirectoryHandle("archive", { create: true });
+  const base = `${new Date().toISOString().replace(/[-:.]/g, "").slice(0, 15)}Z`;
+  let folderName = base;
+  for (let n = 2; ; n++) {
+    try {
+      await archiveRoot.getDirectoryHandle(folderName);
+      folderName = `${base}-${n}`;
+    } catch (error) {
+      if (error.name === "NotFoundError") break;
+      throw error;
+    }
+  }
+  const dest = await archiveRoot.getDirectoryHandle(folderName, { create: true });
+  let count = 0;
+  for (const name of files) {
+    const original = await read(box, name);
+    await write(dest, name, original);
+    const copied = await read(dest, name);
+    if (copied !== original) throw new Error(`Archive verification failed for ${name}`);
+    await box.removeEntry(name);
+    count += 1;
+  }
+  return { count, folderName };
 }
 
 function drawPrompt() {
@@ -415,15 +531,60 @@ $("form").onsubmit = attempt(async (event) => {
   event.preventDefault();
   const text = $("text").value.trim();
   if (!text) return;
-  const command = text.match(USAGE);
+  if (HELP.test(text)) {
+    $("text").value = "";
+    suggest();
+    $("helpList").replaceChildren(
+      ...Object.entries(COMMANDS).map(([cmd, key]) => {
+        const item = element("li");
+        item.append(element("code", "", cmd), ` — ${t(key)}`);
+        return item;
+      }),
+    );
+    $("helpDialog").showModal();
+    return;
+  }
+  if (ARCHIVE.test(text)) {
+    $("text").value = "";
+    suggest();
+    if (!messages.length) return notice(t("archiveEmpty"));
+    $("archiveText").textContent = t("archiveBody", messages.length);
+    $("archiveDialog").showModal();
+    return;
+  }
+  const leadCmd = text.match(LEAD);
+  if (leadCmd) {
+    const raw = leadCmd[1];
+    if (!raw) {
+      $("text").value = "";
+      suggest();
+      return notice(t("leadCurrent", lead || t("nobody")));
+    }
+    const target = raw.toLowerCase();
+    if (target !== "nobody" && !agents.has(target)) return notice(t("noAgent", raw));
+    const next = { ...settings, lead: target === "nobody" ? "" : target, leadDay: localDay() };
+    await write(room, "settings.json", JSON.stringify(next));
+    settings = next;
+    lead = leadOf(settings, [...agents.keys()], localDay());
+    $("text").value = "";
+    suggest();
+    draw();
+    if (target === "nobody") return notice(t("leadNobody"));
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const nextLead = leadOf(settings, [...agents.keys()], localDay(tomorrow));
+    return notice(settings.rotate && agents.size > 1 ? t("leadSetRotate", lead, nextLead) : t("leadSet", lead));
+  }
+  const command = text.match(USAGE) ?? text.match(STATUS) ?? text.match(LEAVE);
   if (command?.[1] && !agents.has(command[1].toLowerCase())) return notice(t("noAgent", command[1]));
+  const isSlash = Boolean(command || SUMMARY.test(text));
   const to = receivers(text);
   $("text").value = "";
   suggest();
   const stamp = new Date().toISOString().replace(/[-:.]/g, "");
   try {
     const box = await room.getDirectoryHandle("messages");
-    await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${to}\n\n${command ? text.replace("／", "/") : text}\n`);
+    await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${to}\n\n${isSlash ? text.replace("／", "/") : text}\n`);
   } catch (error) {
     $("text").value = text;
     suggest();
@@ -432,6 +593,23 @@ $("form").onsubmit = attempt(async (event) => {
   $("scroll").scrollTop = $("scroll").scrollHeight;
   await refresh(room);
 });
+$("archiveCancel").onclick = () => $("archiveDialog").close();
+$("archiveConfirm").onclick = attempt(async () => {
+  $("archiveDialog").close();
+  archiving = true;
+  let result = { count: 0, folderName: "" };
+  try {
+    result = await archiveMessages(room);
+  } finally {
+    archiving = false;
+    messages = [];
+    known = new Set();
+    await refresh(room);
+    draw();
+  }
+  if (result.count) notice(t("archived", result.count, result.folderName));
+});
+$("helpClose").onclick = () => $("helpDialog").close();
 $("text").oninput = $("text").onclick = suggest;
 $("text").onblur = () => {
   choices = [];
