@@ -7,6 +7,7 @@ const hash = (text) => `'sha256-${createHash("sha256").update(text).digest("base
 const script = source("page.js");
 const parts = { HELPER: source("huddle.mjs"), GUIDE: source("HUDDLE.md"), SCRIPT: script, SCRIPT_HASH: hash(script) };
 for (const text of [parts.HELPER, parts.GUIDE, script]) if (/<\/script|<!--/i.test(text)) throw new Error("A source file would end its script element.");
+parts.ICON = `data:image/svg+xml;base64,${Buffer.from(source("icon.svg")).toString("base64")}`;
 const page = source("page.html");
 parts.STYLE_HASH = hash(page.match(/<style>([\s\S]*?)<\/style>/)[1]);
 fs.writeFileSync(new URL("index.html", import.meta.url), page.replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => parts[key]));
