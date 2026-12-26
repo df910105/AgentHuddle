@@ -1,9 +1,9 @@
 {
   "name": "agent-huddle",
-  "compatibility_date": "2026-12-14",
+  "compatibility_date": "2026-12-26",
   "workers_dev": false,
   "preview_urls": false,
   // Only the files in public/ are served. There is no server code.
-  "routes": [{ "pattern": "huddle.cianworks.com", "custom_domain": true }],
+  // Bind your custom domain in the Cloudflare dashboard (Settings -> Domains & Routes).
   "assets": { "directory": "./public" }
 }
