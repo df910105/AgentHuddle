@@ -329,7 +329,12 @@ export function sendMessage(room, { from, to, text }) {
   }
   const folder = path.join(room, "messages");
   fs.mkdirSync(folder, { recursive: true });
-  const stamp = new Date().toISOString().replace(/[-:.]/g, "");
+  // Names sort by time. Never reuse the millisecond of the last message, or the order would depend on the sender's name.
+  const stampOf = (time) => new Date(time).toISOString().replace(/[-:.]/g, "");
+  const last = readMessages(room).at(-1)?.id ?? "";
+  let time = Date.now();
+  while (last.slice(0, 19) >= stampOf(time) && time < Date.now() + 1000) time += 1;
+  const stamp = stampOf(time);
   const id = `${stamp}-${from}-${Math.random().toString(36).slice(2, 6)}.md`;
   writeWhole(path.join(folder, id), `from: ${from}\nto: ${to}\n\n${body}\n`);
   return id;

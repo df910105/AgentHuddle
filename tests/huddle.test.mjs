@@ -117,3 +117,11 @@ test("page and helper choose the lead in the same way", () => {
   assert.ok(part("page.js").length > 300);
   assert.equal(part("page.js"), part("huddle.mjs"));
 });
+
+test("messages sent in the same millisecond keep their order", () => {
+  const folder = room();
+  fs.writeFileSync(path.join(folder, "settings.json"), '{"limit":20}');
+  const names = Array.from({ length: 20 }, (_, i) => `a${99 - i}`);
+  for (const from of names) sendMessage(folder, { from, to: "human", text: "x" });
+  assert.deepEqual(readMessages(folder).map((message) => message.from), names);
+});
