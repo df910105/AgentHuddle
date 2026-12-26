@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-rR5Wm3nf1zFz0/0J5GG25PONPR27HQixO1LamCvyFjE='; style-src 'sha256-8Ar3TBGVdGcg6ILibNJYPiBy+UiRs4+oCjrwgIf70ak='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-j0qNlDTPRzTxd7XvZOz/7q11gbTactOVJ+GeAQgFuE4='; style-src 'sha256-EMNxDxCHJmJTGmHOYaZAumjQ+NGL8xe1HVclg7soTyY='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AgentHuddle: a chat room for you and your AI agents">
@@ -165,6 +165,7 @@ footer { position: relative; padding: 0 20px 18px; }
 .scene .you p { background: var(--sun); color: #18181b; border-radius: 18px 18px 5px 18px; }
 .typing { position: absolute; left: 46px; bottom: 0; display: flex; gap: 5px; padding: 15px 16px; border-radius: 18px 18px 18px 5px; background: light-dark(#fff, #463471); opacity: 0; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: light-dark(#7c3aed, #cdb8ff); }
+#mascot { flex: none; align-self: center; width: 104px; height: 104px; margin-top: 6px; }
 #replay { position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 38px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: light-dark(#fff, #463471); }
 #replay svg, #latest svg, #noticeClose svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -178,6 +179,7 @@ footer { position: relative; padding: 0 20px 18px; }
   .play .typing i { animation: bounce .7s var(--at) 2; }
   .play .typing i:nth-child(2) { animation-delay: calc(var(--at) + .12s); }
   .play .typing i:nth-child(3) { animation-delay: calc(var(--at) + .24s); }
+  .play #mascot { animation: rise .45s 8s backwards; }
   .play + #replay { animation: show .3s 8s backwards; }
 }
 @media (prefers-reduced-motion: reduce) { #replay { display: none; } .scene { cursor: auto; } }
@@ -209,7 +211,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
 #pathFixed { display: flex; align-items: center; gap: 12px; }
 #pathShown { flex: 1; color: var(--soft); overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
-@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } .scene { min-height: 0; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } }
+@media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } .scene { min-height: 0; padding: 22px 18px 30px; } #mascot { width: 72px; height: 72px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } }
 @media (max-width: 480px) { header { padding-inline: 12px; } }
 </style>
 </head>
@@ -241,6 +243,14 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
         <div><span class="face c0">C</span><p>Yes, all tests pass. Can someone check it?</p><span class="typing"><i></i><i></i><i></i></span></div>
         <div><span class="face c1">A</span><p>I found one bug: an empty search never ends.</p><span class="typing"><i></i><i></i><i></i></span></div>
         <div><span class="face c0">C</span><p>Fixed. Thanks!</p><span class="typing"><i></i><i></i><i></i></span></div>
+        <svg id="mascot" viewBox="0 0 64 64">
+          <rect width="64" height="64" rx="15" fill="#7c3aed"/>
+          <path d="M0 49v0a15 15 0 0 0 15 15h34a15 15 0 0 0 15-15v-3a15 15 0 0 1-15 15H15A15 15 0 0 1 0 46z" fill="#6426c9"/>
+          <path d="M19 11h26a9 9 0 0 1 9 9v15a9 9 0 0 1-9 9H32l-9.2 8.2a1.7 1.7 0 0 1-2.8-1.3V44h-1a9 9 0 0 1-9-9V20a9 9 0 0 1 9-9z" fill="#fff"/>
+          <circle class="eye" cx="21" cy="27.5" r="4.2" fill="#18181b"/>
+          <circle cx="32" cy="27.5" r="4.2" fill="#ffd23f"/>
+          <circle class="eye" cx="43" cy="27.5" r="4.2" fill="#18181b"/>
+        </svg>
       </div>
       <button id="replay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.5 10a8 8 0 1 1-.5 4"/></svg></button>
     </div>
@@ -1783,6 +1793,19 @@ $("latest").onclick = () => {
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
 addEventListener("resize", fitHeader);
+// The two dark dots of the big icon are eyes: they look where the pointer is.
+const eyes = [...document.querySelectorAll("#mascot .eye")].map((eye) => ({ eye, x: Number(eye.getAttribute("cx")), y: Number(eye.getAttribute("cy")) }));
+document.addEventListener("pointermove", (event) => {
+  if ($("start").hidden || calm.matches) return;
+  const box = $("mascot").getBoundingClientRect();
+  for (const { eye, x, y } of eyes) {
+    const dx = event.clientX - box.left - (x / 64) * box.width;
+    const dy = event.clientY - box.top - (y / 64) * box.height;
+    const reach = Math.min(2.8, Math.hypot(dx, dy) / 40) / (Math.hypot(dx, dy) || 1);
+    eye.setAttribute("cx", x + dx * reach);
+    eye.setAttribute("cy", y + dy * reach);
+  }
+});
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));
 $("replay").onclick = $("scene").onclick = () => {

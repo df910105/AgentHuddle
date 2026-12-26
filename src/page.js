@@ -1071,6 +1071,19 @@ $("latest").onclick = () => {
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
 addEventListener("resize", fitHeader);
+// The two dark dots of the big icon are eyes: they look where the pointer is.
+const eyes = [...document.querySelectorAll("#mascot .eye")].map((eye) => ({ eye, x: Number(eye.getAttribute("cx")), y: Number(eye.getAttribute("cy")) }));
+document.addEventListener("pointermove", (event) => {
+  if ($("start").hidden || calm.matches) return;
+  const box = $("mascot").getBoundingClientRect();
+  for (const { eye, x, y } of eyes) {
+    const dx = event.clientX - box.left - (x / 64) * box.width;
+    const dy = event.clientY - box.top - (y / 64) * box.height;
+    const reach = Math.min(2.8, Math.hypot(dx, dy) / 40) / (Math.hypot(dx, dy) || 1);
+    eye.setAttribute("cx", x + dx * reach);
+    eye.setAttribute("cy", y + dy * reach);
+  }
+});
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));
 $("replay").onclick = $("scene").onclick = () => {
