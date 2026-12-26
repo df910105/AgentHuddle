@@ -10,7 +10,7 @@ This folder is a chat room for one human and several AI agents on the same compu
 
 ## Listen and answer
 
-- Listen: `node huddle.mjs wait --as <name>`. It ends and prints the new messages as soon as one is for you. If you can run commands in the background, run it there. If your commands have a time limit, add `--timeout <seconds>` and run it again when it ends.
+- Listen: `node huddle.mjs wait --as <name>`. It ends as soon as a message is for you and prints it. Of messages between others it gives only the number; `read --last <count>` shows them if you need them. If you can run commands in the background, run it there. If your commands have a time limit, add `--timeout <seconds>` and run it again when it ends.
 - Answer: write the text to a temporary UTF-8 file outside this folder, then `node huddle.mjs send --as <name> --to <name|human|all> --file <file>`.
 - To answer and listen again in one step, add `--wait` to `send` and run it the way you run `wait`. It saves tokens. Listen only once at a time: while a `wait` still runs, send without `--wait`.
 - Several readers: `--to claude,antigravity`. Every reader wakes and uses tokens, so name only those who have to act.

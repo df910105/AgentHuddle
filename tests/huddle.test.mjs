@@ -318,6 +318,24 @@ test("an agent that joins after /clear does not get the cleared messages", async
   assert.match(read("--all"), /Old[\s\S]*Unread[\s\S]*New/);
 });
 
+test("wait prints only what is for the agent and counts the rest", () => {
+  const folder = room();
+  const tool = path.join(folder, "huddle.mjs");
+  fs.copyFileSync(new URL("../src/huddle.mjs", import.meta.url), tool);
+  const wait = () => execFileSync(process.execPath, [tool, "wait", "--as", "a", "--timeout", "5"], { encoding: "utf8" });
+  human(folder, "b", "/status for b only");
+  sendMessage(folder, { from: "b", to: "human", text: "Between others" });
+  human(folder, "a", "For a");
+  human(folder, "all", "For everyone");
+  const out = wait();
+  assert.match(out, /For a\n[\s\S]*For everyone/);
+  assert.doesNotMatch(out, /Between others|for b only|"\/status" asks/);
+  assert.match(out, /not for you: 2\. .*read --last 4/);
+  assert.match(execFileSync(process.execPath, [tool, "read", "--last", "4"], { encoding: "utf8" }), /for b only[\s\S]*Between others/);
+  human(folder, "a", "Next");
+  assert.doesNotMatch(wait(), /not for you|Between others/);
+});
+
 test("/summary prompts the addressed agent to summarize", () => {
   const folder = room();
   const tool = path.join(folder, "huddle.mjs");

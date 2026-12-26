@@ -270,20 +270,24 @@ async function main([command, ...rest]) {
     return at < 0 ? undefined : rest[at + 1];
   };
   const listen = async () => {
-    const found = await waitForMessages(room, option("as"), { timeout: Number(option("timeout") ?? 0) });
+    const unread = await waitForMessages(room, option("as"), { timeout: Number(option("timeout") ?? 0) });
+    // What others said to each other costs tokens to read: only say that it is there.
+    const found = unread.filter((message) => isFor(message, option("as")));
+    const others = unread.length - found.length;
     const rules = found.length ? newRules(room, option("as")) : "";
     if (rules) console.log(rules);
     console.log(found.length ? found.map(show).join("\n") : "No new message for you yet. Run wait again to keep listening.");
-    if (found.some((message) => asksUsage(message) && isFor(message, option("as")))) {
+    if (others) console.log(`Also new, but not for you: ${others}. Only if you need them: node huddle.mjs read --last ${unread.length}`);
+    if (found.some(asksUsage)) {
       console.log(`"/usage" asks for your own usage. Send no message for it; run this and leave out what you cannot find out:\n${USAGE_COMMAND}`);
     }
-    if (found.some((message) => asksStatus(message) && isFor(message, option("as")))) {
+    if (found.some(asksStatus)) {
       console.log('"/status" asks what you are working on, blocked on or waiting for. Answer with one short message to human.');
     }
-    if (found.some((message) => asksSummary(message) && isFor(message, option("as")))) {
+    if (found.some(asksSummary)) {
       console.log('"/summary" asks you to summarize the current discussion and open decisions in one short message to human.');
     }
-    if (found.some((message) => asksLeave(message) && isFor(message, option("as")))) {
+    if (found.some(asksLeave)) {
       console.log('"/leave" tells you to leave this room. Stop listening and do not run wait again until the human asks you in your own window to rejoin.');
     }
   };

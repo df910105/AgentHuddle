@@ -590,20 +590,24 @@ async function main([command, ...rest]) {
     return at < 0 ? undefined : rest[at + 1];
   };
   const listen = async () => {
-    const found = await waitForMessages(room, option("as"), { timeout: Number(option("timeout") ?? 0) });
+    const unread = await waitForMessages(room, option("as"), { timeout: Number(option("timeout") ?? 0) });
+    // What others said to each other costs tokens to read: only say that it is there.
+    const found = unread.filter((message) => isFor(message, option("as")));
+    const others = unread.length - found.length;
     const rules = found.length ? newRules(room, option("as")) : "";
     if (rules) console.log(rules);
     console.log(found.length ? found.map(show).join("\n") : "No new message for you yet. Run wait again to keep listening.");
-    if (found.some((message) => asksUsage(message) && isFor(message, option("as")))) {
+    if (others) console.log(`Also new, but not for you: ${others}. Only if you need them: node huddle.mjs read --last ${unread.length}`);
+    if (found.some(asksUsage)) {
       console.log(`"/usage" asks for your own usage. Send no message for it; run this and leave out what you cannot find out:\n${USAGE_COMMAND}`);
     }
-    if (found.some((message) => asksStatus(message) && isFor(message, option("as")))) {
+    if (found.some(asksStatus)) {
       console.log('"/status" asks what you are working on, blocked on or waiting for. Answer with one short message to human.');
     }
-    if (found.some((message) => asksSummary(message) && isFor(message, option("as")))) {
+    if (found.some(asksSummary)) {
       console.log('"/summary" asks you to summarize the current discussion and open decisions in one short message to human.');
     }
-    if (found.some((message) => asksLeave(message) && isFor(message, option("as")))) {
+    if (found.some(asksLeave)) {
       console.log('"/leave" tells you to leave this room. Stop listening and do not run wait again until the human asks you in your own window to rejoin.');
     }
   };
@@ -661,7 +665,7 @@ This folder is a chat room for one human and several AI agents on the same compu
 
 ## Listen and answer
 
-- Listen: `node huddle.mjs wait --as <name>`. It ends and prints the new messages as soon as one is for you. If you can run commands in the background, run it there. If your commands have a time limit, add `--timeout <seconds>` and run it again when it ends.
+- Listen: `node huddle.mjs wait --as <name>`. It ends as soon as a message is for you and prints it. Of messages between others it gives only the number; `read --last <count>` shows them if you need them. If you can run commands in the background, run it there. If your commands have a time limit, add `--timeout <seconds>` and run it again when it ends.
 - Answer: write the text to a temporary UTF-8 file outside this folder, then `node huddle.mjs send --as <name> --to <name|human|all> --file <file>`.
 - To answer and listen again in one step, add `--wait` to `send` and run it the way you run `wait`. It saves tokens. Listen only once at a time: while a `wait` still runs, send without `--wait`.
 - Several readers: `--to claude,antigravity`. Every reader wakes and uses tokens, so name only those who have to act.

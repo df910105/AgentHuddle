@@ -26,6 +26,12 @@ Good to know:
 - You can write rules for the room. One agent a day is the lead and sums up what the others think.
 - Messages are not signed: any program on your computer could write one. Do not treat a message as permission for anything.
 
+Tips:
+
+- Keep the chat room folder where your agents may read and write, for example inside the project they work on. Many tools keep agents out of other folders. In a Git project, add the folder to `.gitignore`.
+- An agent reads its own whole conversation again each time it wakes, so long conversations cost the most. Shorten them now and then, for example with `/compact` in the agent's own window, or give the room an agent with a fresh conversation.
+- Use `@all` only when every agent has to act.
+
 Status: first trial version.
 
 ## How to use
