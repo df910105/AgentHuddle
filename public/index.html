@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-yl8MRbX/Zx9izFGb0PRrcYUmVGRRO2iQtibrMm2IrQ8='; style-src 'sha256-ScCncHuMw1BYw8O9dSkmJMurK8/5afYwXa7hr11pe7k='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-o+6xZcuXaRtlHH8UD2xXCCZNNBgk1LvrXXtE1jVM45M='; style-src 'sha256-qUsFvN3crYuGhX8GUBjzP5PnXN9csAqpyrzlYz0rqGc='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AgentHuddle: a chat room for you and your AI agents">
@@ -167,6 +167,7 @@ footer { position: relative; padding: 0 20px 18px; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: light-dark(#7c3aed, #cdb8ff); }
 #mascot { flex: none; align-self: center; width: 104px; height: 104px; margin-top: 6px; }
 #mascot .eye { transform-box: fill-box; transform-origin: center; }
+#mascot .gaze { transition: transform .35s ease-out; }
 #replay { position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 38px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: light-dark(#fff, #463471); }
 #replay svg, #latest svg, #noticeClose svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -1796,32 +1797,27 @@ $("latest").onclick = () => {
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
 addEventListener("resize", fitHeader);
-// The glints in the icon's eyes follow the pointer for one blink's time, then rest until the next blink.
+// The glints in the icon's eyes glide after the pointer. Every blink puts them back, until the pointer moves again.
 const gazes = [...document.querySelectorAll("#mascot .gaze")].map((gaze, i) => ({ gaze, x: i ? 42 : 22, y: 26 }));
-let pointer = null;
-let watching = true;
-function look() {
+function look(pointer) {
   const box = $("mascot").getBoundingClientRect();
   for (const { gaze, x, y } of gazes) {
-    const dx = watching && pointer ? pointer.clientX - box.left - (x / 64) * box.width : 0;
-    const dy = watching && pointer ? pointer.clientY - box.top - (y / 64) * box.height : 0;
+    const dx = pointer ? pointer.clientX - box.left - (x / 64) * box.width : 0;
+    const dy = pointer ? pointer.clientY - box.top - (y / 64) * box.height : 0;
     const far = Math.hypot(dx, dy);
     // Inside the dark eye; at rest the glint stays where the drawing has it.
     const reach = far ? Math.min(2.9, far / 40) / far : 0;
     const home = far ? [x - gaze.cx.baseVal.value, y - gaze.cy.baseVal.value] : [0, 0];
-    gaze.setAttribute("transform", `translate(${home[0] + dx * reach} ${home[1] + dy * reach})`);
+    gaze.style.transition = pointer ? "" : "none";
+    gaze.style.transform = `translate(${home[0] + dx * reach}px, ${home[1] + dy * reach}px)`;
   }
 }
 document.addEventListener("pointermove", (event) => {
-  if ($("start").hidden || calm.matches) return;
-  pointer = event;
-  look();
+  if (!$("start").hidden && !calm.matches) look(event);
 });
-// A round of the blink starts with the eyes shut: the moment to turn them.
+// A round of the blink starts with the eyes shut: the moment to put the glints back.
 $("mascot").addEventListener("animationiteration", (event) => {
-  if (event.animationName !== "blink" || event.target !== gazes[0].gaze.parentElement) return;
-  watching = !watching;
-  look();
+  if (event.animationName === "blink") look(null);
 });
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));

@@ -1071,32 +1071,27 @@ $("latest").onclick = () => {
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
 addEventListener("resize", fitHeader);
-// The glints in the icon's eyes follow the pointer for one blink's time, then rest until the next blink.
+// The glints in the icon's eyes glide after the pointer. Every blink puts them back, until the pointer moves again.
 const gazes = [...document.querySelectorAll("#mascot .gaze")].map((gaze, i) => ({ gaze, x: i ? 42 : 22, y: 26 }));
-let pointer = null;
-let watching = true;
-function look() {
+function look(pointer) {
   const box = $("mascot").getBoundingClientRect();
   for (const { gaze, x, y } of gazes) {
-    const dx = watching && pointer ? pointer.clientX - box.left - (x / 64) * box.width : 0;
-    const dy = watching && pointer ? pointer.clientY - box.top - (y / 64) * box.height : 0;
+    const dx = pointer ? pointer.clientX - box.left - (x / 64) * box.width : 0;
+    const dy = pointer ? pointer.clientY - box.top - (y / 64) * box.height : 0;
     const far = Math.hypot(dx, dy);
     // Inside the dark eye; at rest the glint stays where the drawing has it.
     const reach = far ? Math.min(2.9, far / 40) / far : 0;
     const home = far ? [x - gaze.cx.baseVal.value, y - gaze.cy.baseVal.value] : [0, 0];
-    gaze.setAttribute("transform", `translate(${home[0] + dx * reach} ${home[1] + dy * reach})`);
+    gaze.style.transition = pointer ? "" : "none";
+    gaze.style.transform = `translate(${home[0] + dx * reach}px, ${home[1] + dy * reach}px)`;
   }
 }
 document.addEventListener("pointermove", (event) => {
-  if ($("start").hidden || calm.matches) return;
-  pointer = event;
-  look();
+  if (!$("start").hidden && !calm.matches) look(event);
 });
-// A round of the blink starts with the eyes shut: the moment to turn them.
+// A round of the blink starts with the eyes shut: the moment to put the glints back.
 $("mascot").addEventListener("animationiteration", (event) => {
-  if (event.animationName !== "blink" || event.target !== gazes[0].gaze.parentElement) return;
-  watching = !watching;
-  look();
+  if (event.animationName === "blink") look(null);
 });
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));
