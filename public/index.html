@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-//W5+8rnvqCjnZCBxzgIxZMO9Nknc3zBoZbXZXyrAqc='; style-src 'sha256-ScCncHuMw1BYw8O9dSkmJMurK8/5afYwXa7hr11pe7k='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-yl8MRbX/Zx9izFGb0PRrcYUmVGRRO2iQtibrMm2IrQ8='; style-src 'sha256-ScCncHuMw1BYw8O9dSkmJMurK8/5afYwXa7hr11pe7k='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AgentHuddle: a chat room for you and your AI agents">
@@ -250,8 +250,8 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
           <rect width="64" height="64" rx="15" fill="#7c3aed"/>
           <path d="M0 49v0a15 15 0 0 0 15 15h34a15 15 0 0 0 15-15v-3a15 15 0 0 1-15 15H15A15 15 0 0 1 0 46z" fill="#6426c9"/>
           <path d="M19 11h26a9 9 0 0 1 9 9v15a9 9 0 0 1-9 9H32l-9.2 8.2a1.7 1.7 0 0 1-2.8-1.3V44h-1a9 9 0 0 1-9-9V20a9 9 0 0 1 9-9z" fill="#fff"/>
-          <g class="gaze"><g class="eye"><ellipse cx="22" cy="26" rx="5" ry="6.2" fill="#18181b"/><circle cx="23.8" cy="23.4" r="1.9" fill="#fff"/></g></g>
-          <g class="gaze"><g class="eye"><ellipse cx="42" cy="26" rx="5" ry="6.2" fill="#18181b"/><circle cx="43.8" cy="23.4" r="1.9" fill="#fff"/></g></g>
+          <g class="eye"><ellipse cx="22" cy="26" rx="5" ry="6.2" fill="#18181b"/><circle class="gaze" cx="23.8" cy="23.4" r="1.9" fill="#fff"/></g>
+          <g class="eye"><ellipse cx="42" cy="26" rx="5" ry="6.2" fill="#18181b"/><circle class="gaze" cx="43.8" cy="23.4" r="1.9" fill="#fff"/></g>
           <ellipse cx="32" cy="35.5" rx="4.6" ry="3.1" fill="#ffd23f"/>
         </svg>
       </div>
@@ -1796,7 +1796,7 @@ $("latest").onclick = () => {
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
 addEventListener("resize", fitHeader);
-// The first page's icon watches the pointer for one blink's time, then looks ahead until the next blink.
+// The glints in the icon's eyes follow the pointer for one blink's time, then rest until the next blink.
 const gazes = [...document.querySelectorAll("#mascot .gaze")].map((gaze, i) => ({ gaze, x: i ? 42 : 22, y: 26 }));
 let pointer = null;
 let watching = true;
@@ -1806,8 +1806,10 @@ function look() {
     const dx = watching && pointer ? pointer.clientX - box.left - (x / 64) * box.width : 0;
     const dy = watching && pointer ? pointer.clientY - box.top - (y / 64) * box.height : 0;
     const far = Math.hypot(dx, dy);
-    const reach = far ? Math.min(2.8, far / 40) / far : 0;
-    gaze.setAttribute("transform", `translate(${dx * reach} ${dy * reach})`);
+    // Inside the dark eye; at rest the glint stays where the drawing has it.
+    const reach = far ? Math.min(2.9, far / 40) / far : 0;
+    const home = far ? [x - gaze.cx.baseVal.value, y - gaze.cy.baseVal.value] : [0, 0];
+    gaze.setAttribute("transform", `translate(${home[0] + dx * reach} ${home[1] + dy * reach})`);
   }
 }
 document.addEventListener("pointermove", (event) => {
@@ -1817,7 +1819,7 @@ document.addEventListener("pointermove", (event) => {
 });
 // A round of the blink starts with the eyes shut: the moment to turn them.
 $("mascot").addEventListener("animationiteration", (event) => {
-  if (event.animationName !== "blink" || event.target !== gazes[0].gaze.firstElementChild) return;
+  if (event.animationName !== "blink" || event.target !== gazes[0].gaze.parentElement) return;
   watching = !watching;
   look();
 });

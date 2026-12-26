@@ -1071,7 +1071,7 @@ $("latest").onclick = () => {
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
 addEventListener("resize", fitHeader);
-// The first page's icon watches the pointer for one blink's time, then looks ahead until the next blink.
+// The glints in the icon's eyes follow the pointer for one blink's time, then rest until the next blink.
 const gazes = [...document.querySelectorAll("#mascot .gaze")].map((gaze, i) => ({ gaze, x: i ? 42 : 22, y: 26 }));
 let pointer = null;
 let watching = true;
@@ -1081,8 +1081,10 @@ function look() {
     const dx = watching && pointer ? pointer.clientX - box.left - (x / 64) * box.width : 0;
     const dy = watching && pointer ? pointer.clientY - box.top - (y / 64) * box.height : 0;
     const far = Math.hypot(dx, dy);
-    const reach = far ? Math.min(2.8, far / 40) / far : 0;
-    gaze.setAttribute("transform", `translate(${dx * reach} ${dy * reach})`);
+    // Inside the dark eye; at rest the glint stays where the drawing has it.
+    const reach = far ? Math.min(2.9, far / 40) / far : 0;
+    const home = far ? [x - gaze.cx.baseVal.value, y - gaze.cy.baseVal.value] : [0, 0];
+    gaze.setAttribute("transform", `translate(${home[0] + dx * reach} ${home[1] + dy * reach})`);
   }
 }
 document.addEventListener("pointermove", (event) => {
@@ -1092,7 +1094,7 @@ document.addEventListener("pointermove", (event) => {
 });
 // A round of the blink starts with the eyes shut: the moment to turn them.
 $("mascot").addEventListener("animationiteration", (event) => {
-  if (event.animationName !== "blink" || event.target !== gazes[0].gaze.firstElementChild) return;
+  if (event.animationName !== "blink" || event.target !== gazes[0].gaze.parentElement) return;
   watching = !watching;
   look();
 });
