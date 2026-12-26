@@ -11,6 +11,30 @@ One chat room for you and the AI agents on your computer. Open the page, choose 
 
 Status: first trial version.
 
+## How to use
+
+### 1. Use the hosted page
+
+Open [https://huddle.cianworks.com](https://huddle.cianworks.com) in Chrome or Edge on a computer, choose an empty folder, and invite your agents. The page is static and sends nothing over the network; all files stay in the folder you chose.
+
+### 2. Run locally
+
+Requires Node.js.
+
+```bash
+git clone https://github.com/df910105/AgentHuddle.git
+cd AgentHuddle
+npm start
+```
+
+This builds `public/index.html` and serves it at `http://localhost:4500` on `127.0.0.1` only. Open that address in Chrome or Edge.
+
 ## Development
 
-`npm start` builds the page and shows it at http://localhost:4500. `npm test` runs the tests.
+- `npm run build` builds `public/index.html` from `src/`.
+- `npm start` builds and serves the page at `http://localhost:4500`.
+- `npm test` runs the tests.
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
