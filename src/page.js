@@ -11,7 +11,7 @@ const TEXT = {
   about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", folder: "Folder", change: "Change",
-  pathHint: "Needed only once: the browser tells this page the name of your folder, but not where it is. Windows: right-click the folder in File Explorer and choose “Copy as path”. Mac: right-click it in Finder, hold Option and choose “Copy as Pathname”.",
+  pathHint: "Paste it once: right-click the folder and choose “Copy as path”.", pathHintMac: "Paste it once: right-click the folder, hold Option and choose “Copy as Pathname”.",
   pathOther: "This is not the full path of “{0}”, the folder you opened.",
   paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
@@ -766,7 +766,9 @@ $("pause").onclick = attempt(async () => {
 });
 $("invite").onclick = () => {
   $("path").value = localStorage.getItem(`huddle-path:${room.name}`) ?? "";
-  $("path").placeholder = `${/^win/i.test(navigator.platform) ? "C:\\Users\\me\\" : "/Users/me/"}${room.name}`;
+  const mac = /^mac/i.test(navigator.platform);
+  $("path").placeholder = `${mac ? "/Users/me/" : "C:\\Users\\me\\"}${room.name}`;
+  $("pathHint").textContent = t(mac ? "pathHintMac" : "pathHint");
   // A path that was entered before stands there as text; only a new or doubtful one asks for input.
   const path = cleanPath($("path").value);
   const fixed = fitsFolder(path, room.name);

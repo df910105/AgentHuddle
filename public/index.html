@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-cnZ6MjMLvTsMJrfPSf4NrgFDDETES+N0kF9nzXELNls='; style-src 'sha256-DY2cWAmla/lG71hnmaeqUtDnxjf6P0+WLcbS1r1jimY='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-9gKscvdo6vN5G+VcoCs0si4LsYu9tWNdLhnCHnEYJuw='; style-src 'sha256-DY2cWAmla/lG71hnmaeqUtDnxjf6P0+WLcbS1r1jimY='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -222,7 +222,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <div id="pathEdit">
     <label><span data-t="folderPath"></span><input id="path" autocomplete="off" aria-describedby="pathHint pathWarning"></label>
     <p id="pathWarning" role="status"></p>
-    <p id="pathHint" class="soft" data-t="pathHint"></p>
+    <p id="pathHint" class="soft"></p>
   </div>
   <div id="pathFixed" hidden><b data-t="folder"></b><span id="pathShown"></span><button type="button" id="pathChange" data-t="change"></button></div>
   <label><span data-t="paste"></span><textarea id="prompt" rows="5" readonly></textarea></label>
@@ -669,7 +669,7 @@ const TEXT = {
   about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", folder: "Folder", change: "Change",
-  pathHint: "Needed only once: the browser tells this page the name of your folder, but not where it is. Windows: right-click the folder in File Explorer and choose “Copy as path”. Mac: right-click it in Finder, hold Option and choose “Copy as Pathname”.",
+  pathHint: "Paste it once: right-click the folder and choose “Copy as path”.", pathHintMac: "Paste it once: right-click the folder, hold Option and choose “Copy as Pathname”.",
   pathOther: "This is not the full path of “{0}”, the folder you opened.",
   paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
@@ -1424,7 +1424,9 @@ $("pause").onclick = attempt(async () => {
 });
 $("invite").onclick = () => {
   $("path").value = localStorage.getItem(`huddle-path:${room.name}`) ?? "";
-  $("path").placeholder = `${/^win/i.test(navigator.platform) ? "C:\\Users\\me\\" : "/Users/me/"}${room.name}`;
+  const mac = /^mac/i.test(navigator.platform);
+  $("path").placeholder = `${mac ? "/Users/me/" : "C:\\Users\\me\\"}${room.name}`;
+  $("pathHint").textContent = t(mac ? "pathHintMac" : "pathHint");
   // A path that was entered before stands there as text; only a new or doubtful one asks for input.
   const path = cleanPath($("path").value);
   const fixed = fitsFolder(path, room.name);
