@@ -477,7 +477,8 @@ function draw(scroll) {
   for (const { from } of sorted) if (from !== "human") face(from);
   const focused = $("agents").contains(document.activeElement) ? document.activeElement.dataset.agent : "";
   $("agents").replaceChildren(
-    ...[...agents].map(([name, state]) => {
+    // The lead stands first; the others keep their order.
+    ...[...agents].sort(([a], [b]) => (b === lead) - (a === lead)).map(([name, state]) => {
       const known = ["listening", "working"].includes(state) ? state : "away";
       const item = element("span", name === pinned ? "agent pinned" : "agent");
       const button = element("button");
@@ -491,7 +492,12 @@ function draw(scroll) {
       const picture = face(name);
       picture.append(element("i", `dot ${known}`));
       const label = element("span", "", name);
-      label.append(element("small", "", name === lead ? `${t(known)} · ★ lead` : t(known)));
+      if (name === lead) {
+        const star = element("span", "star", "★");
+        star.setAttribute("aria-hidden", "true");
+        label.prepend(star);
+      }
+      label.append(element("small", "", name === lead ? `${t(known)} · lead` : t(known)));
       button.append(picture, label);
       const card = element("div", "usage");
       card.id = `usage-${name}`;
@@ -912,6 +918,8 @@ $("replay").onclick = $("scene").onclick = () => {
   $("scene").classList.add("play");
 };
 drawTheme();
+$("about").title = t("about");
+$("about").setAttribute("aria-label", t("about"));
 $("about").onclick = () => $("aboutDialog").showModal();
 $("aboutClose").onclick = () => $("aboutDialog").close();
 $("name").oninput = drawPrompt;
