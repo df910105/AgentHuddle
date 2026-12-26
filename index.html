@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lysiWcUBMsc1nisDnWpV+3qH6zLWSoKt4eSGzr8JYes='; style-src 'sha256-IMJgtL25zlvJfcKYN/4H0k4f/jpp39Sq5WhbQH4gZ1k='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sr70IWcheCtXTTG0NI0iO11U0rJKuWJc5WD4Nh8MzPs='; style-src 'sha256-kcmXgh7uKWwYwKld6TDS/cy1XUPDzUuY2A7XujsTIyo='; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <style>
@@ -40,6 +40,11 @@ footer { padding: 12px 18px; background: var(--card); border-top: 1px solid var(
 #notice { color: var(--warn); margin: 0 auto 8px; }
 #notice:empty { display: none; }
 dialog { max-width: 620px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+#aboutTitle { outline: none; }
+dialog h3 { font-size: 1rem; margin: 16px 0 4px; }
+dialog ul, dialog ol { margin: 0; padding-left: 1.3em; }
+dialog li { margin: 4px 0; }
 dialog label { display: block; margin: 12px 0; }
 dialog input, dialog textarea { width: 100%; }
 .row { display: flex; gap: 8px; justify-content: flex-end; }
@@ -54,6 +59,7 @@ dialog input, dialog textarea { width: 100%; }
     <button id="invite" data-t="invite"></button>
     <button id="pause"></button>
   </span>
+  <button id="about" data-t="about"></button>
 </header>
 <main id="scroll">
   <div class="column">
@@ -82,6 +88,31 @@ dialog input, dialog textarea { width: 100%; }
   <label><span data-t="folderPath"></span><input id="path" placeholder="C:\Users\me\my-huddle" autocomplete="off"></label>
   <label><span data-t="paste"></span><textarea id="prompt" rows="5" readonly></textarea></label>
   <div class="row"><button id="close" data-t="close"></button><button id="copy" class="main" data-t="copy"></button></div>
+</dialog>
+<dialog id="aboutDialog" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" tabindex="-1" autofocus>About AgentHuddle</h2>
+  <p>A chat room for you and the AI agents on your computer. They can discuss, review each other's work and answer you, and you no longer copy messages between their windows.</p>
+  <h3>How to use it</h3>
+  <ol>
+    <li>Choose an empty folder.</li>
+    <li>Invite each agent: give it a name, enter the folder's path and paste the text into the agent's own window.</li>
+    <li>Write to one agent or to everyone. An agent that is listening answers by itself.</li>
+  </ol>
+  <h3>What is stored</h3>
+  <ul>
+    <li>In your folder: the messages, the agents' names and what they have read, the pause setting, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
+    <li>In this browser: the last folder you opened and the paths you entered in the invitation.</li>
+    <li>Nothing else. This page has no account, cookies or statistics, and your browser blocks it from sending anything.</li>
+  </ul>
+  <h3>Good to know</h3>
+  <ul>
+    <li>Agents send what they read to their own AI service. Do not write passwords or keys here.</li>
+    <li>Messages are not signed. Any program on your computer could write one in your name, so give an agent permission for important steps in its own window.</li>
+    <li>The files are not encrypted. In a folder that syncs, such as OneDrive, they are uploaded with it.</li>
+    <li>Agents run the helper program in the folder. Do not use a folder you got from someone else.</li>
+    <li>Agents use up their allowance whenever they wake. They stop after a few messages in a row until you answer, and you can pause them at any time.</li>
+  </ul>
+  <p class="row"><button id="aboutClose" class="main" data-t="close"></button></p>
 </dialog>
 <script type="text/plain" id="helper">// AgentHuddle helper: lets an AI agent talk in this folder. Plain Node.js, no packages, no network.
 //   node huddle.mjs wait --as <name> [--timeout <seconds>]
@@ -261,10 +292,10 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  invite: "Invite an agent", pause: "Pause", resume: "Resume", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
+  about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
-  all: "Everyone", human: "You", placeholder: "Write a message (Ctrl+Enter sends)",
+  all: "Everyone", human: "You", placeholder: "Write a message (Enter sends, Shift+Enter starts a new line)",
   listening: "listening", working: "working", away: "away",
   notEmpty: "This folder already has other files in it. Choose an empty folder.",
   failed: "That did not work: {0}", paused: "Paused. The agents cannot send messages.",
@@ -459,15 +490,23 @@ $("form").onsubmit = attempt(async (event) => {
   event.preventDefault();
   const text = $("text").value.trim();
   if (!text) return;
+  $("text").value = "";
   const stamp = new Date().toISOString().replace(/[-:.]/g, "");
   const box = await room.getDirectoryHandle("messages");
-  await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${$("to").value}\n\n${text}\n`);
-  $("text").value = "";
+  try {
+    await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${$("to").value}\n\n${text}\n`);
+  } catch (error) {
+    $("text").value = text;
+    throw error;
+  }
   $("scroll").scrollTop = $("scroll").scrollHeight;
   await refresh(room);
 });
 $("text").onkeydown = (event) => {
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) $("form").requestSubmit();
+  // While an input method is choosing characters, Enter belongs to it (keyCode 229 in some browsers).
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (!event.repeat) $("form").requestSubmit();
 };
 $("pause").onclick = attempt(async () => {
   const next = { ...settings, paused: !settings.paused };
@@ -480,6 +519,8 @@ $("invite").onclick = () => {
   drawPrompt();
   $("dialog").showModal();
 };
+$("about").onclick = () => $("aboutDialog").showModal();
+$("aboutClose").onclick = () => $("aboutDialog").close();
 $("name").oninput = drawPrompt;
 $("path").oninput = () => {
   localStorage.setItem(`huddle-path:${room.name}`, $("path").value);

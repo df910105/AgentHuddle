@@ -8,10 +8,10 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  invite: "Invite an agent", pause: "Pause", resume: "Resume", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
+  about: "About", invite: "Invite an agent", pause: "Pause", resume: "Resume", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
-  all: "Everyone", human: "You", placeholder: "Write a message (Ctrl+Enter sends)",
+  all: "Everyone", human: "You", placeholder: "Write a message (Enter sends, Shift+Enter starts a new line)",
   listening: "listening", working: "working", away: "away",
   notEmpty: "This folder already has other files in it. Choose an empty folder.",
   failed: "That did not work: {0}", paused: "Paused. The agents cannot send messages.",
@@ -206,15 +206,23 @@ $("form").onsubmit = attempt(async (event) => {
   event.preventDefault();
   const text = $("text").value.trim();
   if (!text) return;
+  $("text").value = "";
   const stamp = new Date().toISOString().replace(/[-:.]/g, "");
   const box = await room.getDirectoryHandle("messages");
-  await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${$("to").value}\n\n${text}\n`);
-  $("text").value = "";
+  try {
+    await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${$("to").value}\n\n${text}\n`);
+  } catch (error) {
+    $("text").value = text;
+    throw error;
+  }
   $("scroll").scrollTop = $("scroll").scrollHeight;
   await refresh(room);
 });
 $("text").onkeydown = (event) => {
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) $("form").requestSubmit();
+  // While an input method is choosing characters, Enter belongs to it (keyCode 229 in some browsers).
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (!event.repeat) $("form").requestSubmit();
 };
 $("pause").onclick = attempt(async () => {
   const next = { ...settings, paused: !settings.paused };
@@ -227,6 +235,8 @@ $("invite").onclick = () => {
   drawPrompt();
   $("dialog").showModal();
 };
+$("about").onclick = () => $("aboutDialog").showModal();
+$("aboutClose").onclick = () => $("aboutDialog").close();
 $("name").oninput = drawPrompt;
 $("path").oninput = () => {
   localStorage.setItem(`huddle-path:${room.name}`, $("path").value);

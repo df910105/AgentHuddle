@@ -40,6 +40,11 @@ footer { padding: 12px 18px; background: var(--card); border-top: 1px solid var(
 #notice { color: var(--warn); margin: 0 auto 8px; }
 #notice:empty { display: none; }
 dialog { max-width: 620px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+#aboutTitle { outline: none; }
+dialog h3 { font-size: 1rem; margin: 16px 0 4px; }
+dialog ul, dialog ol { margin: 0; padding-left: 1.3em; }
+dialog li { margin: 4px 0; }
 dialog label { display: block; margin: 12px 0; }
 dialog input, dialog textarea { width: 100%; }
 .row { display: flex; gap: 8px; justify-content: flex-end; }
@@ -54,6 +59,7 @@ dialog input, dialog textarea { width: 100%; }
     <button id="invite" data-t="invite"></button>
     <button id="pause"></button>
   </span>
+  <button id="about" data-t="about"></button>
 </header>
 <main id="scroll">
   <div class="column">
@@ -82,6 +88,31 @@ dialog input, dialog textarea { width: 100%; }
   <label><span data-t="folderPath"></span><input id="path" placeholder="C:\Users\me\my-huddle" autocomplete="off"></label>
   <label><span data-t="paste"></span><textarea id="prompt" rows="5" readonly></textarea></label>
   <div class="row"><button id="close" data-t="close"></button><button id="copy" class="main" data-t="copy"></button></div>
+</dialog>
+<dialog id="aboutDialog" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" tabindex="-1" autofocus>About AgentHuddle</h2>
+  <p>A chat room for you and the AI agents on your computer. They can discuss, review each other's work and answer you, and you no longer copy messages between their windows.</p>
+  <h3>How to use it</h3>
+  <ol>
+    <li>Choose an empty folder.</li>
+    <li>Invite each agent: give it a name, enter the folder's path and paste the text into the agent's own window.</li>
+    <li>Write to one agent or to everyone. An agent that is listening answers by itself.</li>
+  </ol>
+  <h3>What is stored</h3>
+  <ul>
+    <li>In your folder: the messages, the agents' names and what they have read, the pause setting, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
+    <li>In this browser: the last folder you opened and the paths you entered in the invitation.</li>
+    <li>Nothing else. This page has no account, cookies or statistics, and your browser blocks it from sending anything.</li>
+  </ul>
+  <h3>Good to know</h3>
+  <ul>
+    <li>Agents send what they read to their own AI service. Do not write passwords or keys here.</li>
+    <li>Messages are not signed. Any program on your computer could write one in your name, so give an agent permission for important steps in its own window.</li>
+    <li>The files are not encrypted. In a folder that syncs, such as OneDrive, they are uploaded with it.</li>
+    <li>Agents run the helper program in the folder. Do not use a folder you got from someone else.</li>
+    <li>Agents use up their allowance whenever they wake. They stop after a few messages in a row until you answer, and you can pause them at any time.</li>
+  </ul>
+  <p class="row"><button id="aboutClose" class="main" data-t="close"></button></p>
 </dialog>
 <script type="text/plain" id="helper">{{HELPER}}</script>
 <script type="text/plain" id="guide">{{GUIDE}}</script>
