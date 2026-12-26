@@ -1071,7 +1071,7 @@ $("latest").onclick = () => {
 $("scroll").addEventListener("scroll", drawLatest, { passive: true });
 new ResizeObserver(drawLatest).observe($("scroll"));
 addEventListener("resize", fitHeader);
-// The glints in the icon's eyes glide after the pointer. Every blink puts them back, until the pointer moves again.
+// The glints in the icon's eyes glide after the pointer. Every blink puts them back for a moment.
 const gazes = [...document.querySelectorAll("#mascot .gaze")].map((gaze, i) => ({ gaze, x: i ? 42 : 22, y: 26 }));
 function look(pointer) {
   const box = $("mascot").getBoundingClientRect();
@@ -1086,12 +1086,23 @@ function look(pointer) {
     gaze.style.transform = `translate(${home[0] + dx * reach}px, ${home[1] + dy * reach}px)`;
   }
 }
+let resting = 0; // after a blink the eyes look ahead for a moment before they follow again
+let pointer = null;
 document.addEventListener("pointermove", (event) => {
-  if (!$("start").hidden && !calm.matches) look(event);
+  if ($("start").hidden || calm.matches) return;
+  pointer = event;
+  if (!resting) look(event);
 });
 // A round of the blink starts with the eyes shut: the moment to put the glints back.
 $("mascot").addEventListener("animationiteration", (event) => {
-  if (event.animationName === "blink") look(null);
+  if (event.animationName !== "blink") return;
+  clearTimeout(resting);
+  pointer = null;
+  look(null);
+  resting = setTimeout(() => {
+    resting = 0;
+    if (pointer) look(pointer);
+  }, 1200);
 });
 $("replay").title = t("replay");
 $("replay").setAttribute("aria-label", t("replay"));
