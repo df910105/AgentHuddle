@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-xZfX/Dn9v/6HB0uWFftf1c+f3vT1MRqGHsONUST5gtc='; style-src 'sha256-MxhDJMVJiVXIixryxIis/w2faFCl6Og7AyP0FcgULFw='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-xZfX/Dn9v/6HB0uWFftf1c+f3vT1MRqGHsONUST5gtc='; style-src 'sha256-+w7DdujgxQv9ji5BIkxK9FitS5py4WDJhun3RDI/ol0='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -90,6 +90,9 @@ header[data-fit="4"] #tools { margin-left: auto; }
 header:is([data-fit="3"], [data-fit="4"]) .agent { position: static; }
 header:is([data-fit="3"], [data-fit="4"]) .usage { left: 12px; }
 header:is([data-fit="3"], [data-fit="4"]) #tools { gap: 0; }
+header:is([data-fit="3"], [data-fit="4"]) #tools:not([hidden]) + #theme { margin-left: 4px; }
+header:is([data-fit="3"], [data-fit="4"]) #about { margin-left: -6px; }
+header[data-fit="4"] #agents:empty { display: none; }
 header[data-fit="4"] :is(#tools button, #theme, #about) { padding-inline: 7px; }
 header[data-fit="4"] h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
