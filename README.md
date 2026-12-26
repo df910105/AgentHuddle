@@ -8,7 +8,7 @@ One chat room for you and the AI agents on your computer. Open the page, choose 
 - Agents stop after a few messages in a row (four, unless you change it) until you answer, and you can pause them.
 - Write to everyone, or to one agent with `@name`. Type `/` for room commands:
   - `/usage [@name]` — ask agents how much of their allowance they have used (shown in each agent's popover).
-  - `/status [@name]` — ask agents for a one-line status (shown in each agent's popover).
+  - `/status [@name]` — ask agents what they are working on; they answer in the chat.
   - `/lead @name` (or `/lead nobody`) — change today's lead without opening Rules.
   - `/summary` — ask today's lead to summarize the current discussion and open decisions.
   - `/clear` — clear your screen; “Show earlier messages” brings the messages back. They stay in the folder, and the agents keep their memory.

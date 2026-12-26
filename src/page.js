@@ -26,7 +26,7 @@ const TEXT = {
   limit: "The agents have sent {0} messages in a row and now wait for you.",
   to: "To {0}", roomCommand: "Room command (not sent to agents)",
   usageAbout: "Ask how much of their allowance the agents have used",
-  statusAbout: "Ask each agent for a one-line status",
+  statusAbout: "Ask what the agents are working on",
   leadAbout: "Change today's lead (/lead @name or /lead nobody)",
   leaveAbout: "Ask all or one agent to stop listening and leave",
   archiveAbout: "Move current messages into an archive subfolder",
@@ -37,10 +37,9 @@ const TEXT = {
   badCommand: "Usage: {0}",
   needLead: "There is no lead today. Set one first with /lead @name, or mention an agent with @name.",
   usageAsked: "Asked. Point at an agent at the top to see its usage; it updates as soon as the agent answers.",
-  statusAsked: "Asked. Point at an agent at the top to see its status; it updates as soon as the agent answers.",
+  statusAsked: "Asked {0} for a status. The answer comes as a message.",
   leaveAsked: "Asked {0} to leave. To bring an agent back later, invite it again or ask it in its own window to rejoin.",
   summaryAsked: "Asked {0} for a summary.",
-  statusOf: "Status", noStatus: "No status yet. Write /status to ask.", statusUpdated: "Updated {0}",
   leadCurrent: "Lead today: {0}. Write /lead @name or /lead nobody to change it.",
   leadSet: "Lead set to {0}. Agents get this with their next message.",
   leadSetRotate: "Lead today: {0}. Tomorrow: {1} (daily rotation). Agents get this with their next message.",
@@ -70,7 +69,6 @@ let messages = [];
 let known = new Set();
 let agents = new Map();
 let usage = new Map();
-let status = new Map();
 let archiving = false;
 let pendingArchive = [];
 let reportedPath = ""; // where the folder is, as the last agent that listened wrote it
@@ -163,7 +161,6 @@ async function enter(folder) {
   known = new Set();
   agents = new Map();
   usage = new Map();
-  status = new Map();
   reportedPath = "";
   pinned = "";
   $("messages").replaceChildren();
@@ -213,7 +210,6 @@ async function refresh(folder) {
   const people = await folder.getDirectoryHandle("agents");
   const found = new Map();
   const reports = new Map();
-  const statuses = new Map();
   let newest = { path: "", at: -1 };
   for await (const name of people.keys()) {
     if (name.endsWith(".usage.json")) {
@@ -222,16 +218,6 @@ async function refresh(folder) {
         reports.set(owner, usageLines(JSON.parse(await read(people, name))));
       } catch {
         if (usage.has(owner)) reports.set(owner, usage.get(owner));
-      }
-      continue;
-    }
-    if (name.endsWith(".status.json")) {
-      const owner = name.slice(0, -12);
-      try {
-        const parsed = statusEntry(JSON.parse(await read(people, name)));
-        if (parsed) statuses.set(owner, parsed);
-      } catch {
-        if (status.has(owner)) statuses.set(owner, status.get(owner));
       }
       continue;
     }
@@ -248,11 +234,10 @@ async function refresh(folder) {
   }
   for (const { from } of messages) if (from !== "human" && !found.has(from)) found.set(from, "away");
   const leading = leadOf(settings, [...found.keys()], localDay());
-  const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]) || JSON.stringify([...reports]) !== JSON.stringify([...usage]) || JSON.stringify([...statuses]) !== JSON.stringify([...status]);
+  const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]) || JSON.stringify([...reports]) !== JSON.stringify([...usage]);
   agents = found;
   if (newest.path) reportedPath = newest.path;
   usage = reports;
-  status = statuses;
   lead = leading;
   if (fresh.length || removed || changed) draw(fresh.length > 0);
 }
@@ -287,15 +272,6 @@ function usageLines(report) {
   const count = (key) => number(key).toLocaleString("en");
   const tokens = number("tokens") === null ? t("unknown") : number("tokenLimit") ? t("tokenOf", count("tokens"), count("tokenLimit")) : t("tokenCount", count("tokens"));
   return { lines: [[t("fiveHour"), limit("fiveHour")], [t("weekly"), limit("weekly")], [t("tokens"), tokens]], at: time("at") };
-}
-
-function statusEntry(report) {
-  if (typeof report?.text !== "string") return null;
-  const text = report.text.replace(/\s+/g, " ").trim().slice(0, 200);
-  if (!text) return null;
-  const at = new Date(Number.isFinite(report?.at) ? report.at : NaN);
-  const time = isNaN(at) ? "" : at.toLocaleString("en", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-  return { text, at: time };
 }
 
 // Who a text is for: the agents named with @, otherwise everyone. Names inside `code` do not count.
@@ -508,12 +484,6 @@ function draw(scroll) {
       button.append(picture, label);
       const card = element("div", "usage");
       card.id = `usage-${name}`;
-      const current = status.get(name);
-      const statusBlock = element("p", "", t("statusOf"));
-      statusBlock.append(element("span", "", current ? current.text : t("noStatus")));
-      card.append(statusBlock);
-      if (current?.at) card.append(element("small", "", t("statusUpdated", current.at)));
-      card.append(element("hr"));
       card.append(element("b", "", t("usageOf", name)));
       const report = usage.get(name);
       for (const [key, value] of report?.lines ?? []) {
@@ -575,7 +545,7 @@ function draw(scroll) {
   const lastMsg = messages.at(-1);
   const cmdHint = turns === 0 && lastMsg
     ? USAGE.test(lastMsg.text) ? t("usageAsked")
-    : STATUS.test(lastMsg.text) ? t("statusAsked")
+    : STATUS.test(lastMsg.text) ? t("statusAsked", who(lastMsg.to))
     : LEAVE.test(lastMsg.text) ? t("leaveAsked", who(lastMsg.to))
     : SUMMARY.test(lastMsg.text) ? t("summaryAsked", who(lastMsg.to))
     : "" : "";

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { asksLeave, asksStatus, asksSummary, asksUsage, isFor, leadOf, leaveRoom, newRules, parseMessage, readMessages, saveStatus, saveUsage, sendMessage, usageDue, waitForMessages } from "../src/huddle.mjs";
+import { asksLeave, asksStatus, asksSummary, asksUsage, isFor, leadOf, leaveRoom, newRules, parseMessage, readMessages, saveUsage, sendMessage, usageDue, waitForMessages } from "../src/huddle.mjs";
 
 const room = () => fs.mkdtempSync(path.join(os.tmpdir(), "huddle-"));
 let count = 0;
@@ -186,20 +186,12 @@ test("wait explains /usage to the agent that is asked", () => {
   assert.equal(asksUsage({ from: "b", text: "/usage" }), false);
 });
 
-test("status saves one plain-text line without sending a chat message", () => {
+test("status asks the agent for a short chat message", () => {
   const folder = room();
   const tool = path.join(folder, "huddle.mjs");
   fs.copyFileSync(new URL("../src/huddle.mjs", import.meta.url), tool);
   human(folder, "a", "/status @a");
-  assert.match(execFileSync(process.execPath, [tool, "wait", "--as", "a", "--timeout", "5"], { encoding: "utf8" }), /status --as <name>/);
-  assert.match(execFileSync(process.execPath, [tool, "status", "--as", "a", "--text", "Reviewing <b>PR</b>\nwaiting on tests"], { encoding: "utf8" }), /Status saved/);
-  const saved = JSON.parse(fs.readFileSync(path.join(folder, "agents", "a.status.json"), "utf8"));
-  assert.equal(saved.text, "Reviewing <b>PR</b> waiting on tests");
-  assert.ok(Date.now() - saved.at < 5000);
-  assert.equal(readMessages(folder).length, 1); // only the human's /status
-  assert.throws(() => saveStatus(folder, "a", "   "), /empty/);
-  assert.throws(() => saveStatus(folder, "a", "x".repeat(201)), /200/);
-  assert.throws(() => saveStatus(folder, "human", "ok"));
+  assert.match(execFileSync(process.execPath, [tool, "wait", "--as", "a", "--timeout", "5"], { encoding: "utf8" }), /"\/status" asks .* one short message to human/);
   assert.equal(asksStatus({ from: "human", text: "/statuses" }), false);
   assert.equal(asksStatus({ from: "b", text: "/status" }), false);
 });

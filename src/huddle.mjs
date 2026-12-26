@@ -2,7 +2,6 @@
 //   node huddle.mjs wait --as <name> [--timeout <seconds>]
 //   node huddle.mjs send --as <name> --to <name|human|all> --file <text file>   (or pipe the text in)
 //   node huddle.mjs usage --as <name> [--five-hour <percent>] [--weekly <percent>] [--tokens <count>] ...
-//   node huddle.mjs status --as <name> --text "<one line>"                     (or --file <file> / pipe)
 //   node huddle.mjs leave --as <name>
 //   node huddle.mjs read [--last <count>]
 //   node huddle.mjs rules
@@ -13,7 +12,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 const MAX_TEXT = 20000;
 const MAX_RULES = 4000;
-const MAX_STATUS = 200;
 const DEFAULTS = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30 };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -185,21 +183,10 @@ export function saveUsage(room, name, given) {
 }
 
 const USAGE_COMMAND = `node huddle.mjs usage --as <name> [${Object.keys(USAGE).map((key) => `--${key} <${USAGE[key][1]}>`).join("] [")}]`;
-const STATUS_COMMAND = 'node huddle.mjs status --as <name> --text "<one line>"  (or --file <file>)';
 export const asksUsage = (message) => message.from === "human" && /^\/usage(\s|$)/i.test(message.text);
 export const asksStatus = (message) => message.from === "human" && /^\/status(\s|$)/i.test(message.text);
 export const asksLeave = (message) => message.from === "human" && /^\/leave(\s|$)/i.test(message.text);
 export const asksSummary = (message) => message.from === "human" && /^\/summary(\s|$)/i.test(message.text);
-
-// One-line status shown in the agent's popover on the page, not as a chat message.
-export function saveStatus(room, name, text) {
-  if (!NAME.test(name ?? "") || name === "human" || name === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
-  const clean = (text ?? "").replace(/\s+/g, " ").trim();
-  if (!clean) throw new Error("Status is empty.");
-  if (clean.length > MAX_STATUS) throw new Error(`Status is longer than ${MAX_STATUS} characters. Keep it to one short line.`);
-  fs.mkdirSync(path.join(room, "agents"), { recursive: true });
-  writeWhole(path.join(room, "agents", `${name}.status.json`), JSON.stringify({ text: clean, at: Date.now() }));
-}
 
 export function leaveRoom(room, name) {
   if (!NAME.test(name ?? "") || name === "human" || name === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
@@ -288,7 +275,7 @@ async function main([command, ...rest]) {
       console.log(`"/usage" asks for your own usage. Send no message for it; run this and leave out what you cannot find out:\n${USAGE_COMMAND}`);
     }
     if (found.some((message) => asksStatus(message) && isFor(message, option("as")))) {
-      console.log(`"/status" asks for a one-line status. Send no message for it; run:\n${STATUS_COMMAND}`);
+      console.log('"/status" asks what you are working on, blocked on or waiting for. Answer with one short message to human.');
     }
     if (found.some((message) => asksSummary(message) && isFor(message, option("as")))) {
       console.log('"/summary" asks you to summarize the current discussion and open decisions in one short message to human.');
@@ -308,10 +295,6 @@ async function main([command, ...rest]) {
     }
     saveUsage(room, option("as"), given);
     console.log("Usage saved. The human sees it on the page; send no message about it.");
-  } else if (command === "status") {
-    const text = option("text") ?? fs.readFileSync(option("file") ?? 0, "utf8");
-    saveStatus(room, option("as"), text);
-    console.log("Status saved. The human sees it on the page; send no message about it.");
   } else if (command === "leave") {
     leaveRoom(room, option("as"));
     console.log("Marked as away. Stop listening until the human asks you to rejoin.");
@@ -320,7 +303,7 @@ async function main([command, ...rest]) {
   } else if (command === "rules") {
     console.log(roomRules(room));
   } else {
-    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | usage --as <name> ... | status --as <name> --text <line> | leave --as <name> | read [--last <count>] | rules");
+    console.log("Commands: wait --as <name> [--timeout <seconds>] | send --as <name> --to <name|human|all> --file <file> | usage --as <name> ... | leave --as <name> | read [--last <count>] | rules");
   }
 }
 

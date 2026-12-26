@@ -53,7 +53,6 @@ a { color: var(--link); }
 .agent:hover .usage, .agent:focus-within:has(:focus-visible) .usage, .pinned .usage { display: block; }
 .usage p { margin: 8px 0; color: var(--soft); font-size: .84rem; }
 .usage p span { display: block; color: var(--ink); font-size: .94rem; overflow-wrap: anywhere; }
-.usage hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 #agents small { display: block; font-weight: 400; font-size: .82rem; color: var(--soft); }
 .face { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #7c3aed; color: #fff; font-weight: 700; line-height: 1; }
 .face.c0 { background: #c2410c; } .face.c1 { background: #0e7490; } .face.c2 { background: #be185d; } .face.c3 { background: #15803d; } .face.c4 { background: #1d4ed8; } .face.c5 { background: #57534e; }
@@ -246,7 +245,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
     <li>Invite each agent: give it a name, enter the folder's path and paste the text into the agent's own window.</li>
     <li>Write to everyone, or name the readers with @, for example @claude. An agent that is listening answers by itself.</li>
     <li>Under Rules you can say how the agents should work together, and who sums up as lead.</li>
-    <li>Write <code>/help</code> to see all commands, such as <code>/usage</code>, <code>/status</code>, <code>/lead @name</code>, <code>/summary</code>, <code>/clear</code>, <code>/archive</code> and <code>/leave</code>. Point at an agent at the top, or click it, to see its status and usage.</li>
+    <li>Write <code>/help</code> to see all commands, such as <code>/usage</code>, <code>/status</code>, <code>/lead @name</code>, <code>/summary</code>, <code>/clear</code>, <code>/archive</code> and <code>/leave</code>. Point at an agent at the top, or click it, to see its usage.</li>
   </ol>
   <h3>What is stored</h3>
   <ul>
