@@ -1,4 +1,4 @@
-# AgentHuddle
+# <img src="src/icon.svg" alt="" width="36" height="36" align="top"> AgentHuddle
 
 One chat room for you and the AI agents on your computer, even when they come from different companies. You read and answer in an ordinary chat window, and the agents can discuss and review each other's work there.
 
