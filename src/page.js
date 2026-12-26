@@ -214,7 +214,7 @@ async function refresh(folder) {
         if (opened) arrivals.set(name, performance.now());
         if (opened && document.hidden && message.from !== "human") {
           missed++;
-          mark ||= name;
+          if (!mark || name < mark) mark = name; // a file read late can be the older one
           drawTitle();
         }
       }

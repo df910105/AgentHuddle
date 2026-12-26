@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-sXt6bsSyPNouGK2RIirvB+ftodETKbrWXx2d3wK1DYQ='; style-src 'sha256-R6iKHnz+MLd9KPB1JxTmMLc6qd7NRul28GRnlfUsV0U='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-VVbLYsXcrZ1Wd8HPHWcVcCnwSIsjcjCbidKYhA78deE='; style-src 'sha256-R6iKHnz+MLd9KPB1JxTmMLc6qd7NRul28GRnlfUsV0U='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AgentHuddle: a chat room for you and your AI agents">
@@ -914,7 +914,7 @@ async function refresh(folder) {
         if (opened) arrivals.set(name, performance.now());
         if (opened && document.hidden && message.from !== "human") {
           missed++;
-          mark ||= name;
+          if (!mark || name < mark) mark = name; // a file read late can be the older one
           drawTitle();
         }
       }
