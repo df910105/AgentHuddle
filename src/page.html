@@ -64,6 +64,7 @@ a { color: var(--link); }
 /* Messages */
 main { flex: 1; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24px 20px; }
 .column { max-width: 860px; margin: 0 auto; }
+#earlier { display: block; margin: 0 auto 20px; padding: 5px 16px; border-radius: 99px; color: var(--link); font-size: .88rem; }
 .day { display: flex; align-items: center; gap: 14px; margin: 8px 0 20px; color: var(--soft); font-size: .86rem; }
 .day::before, .day::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .message { display: grid; grid-template-columns: 36px minmax(0, auto); justify-content: start; gap: 0 12px; margin: 0 12% 18px 0; }
@@ -244,7 +245,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
     <li>Invite each agent: give it a name, enter the folder's path and paste the text into the agent's own window.</li>
     <li>Write to everyone, or name the readers with @, for example @claude. An agent that is listening answers by itself.</li>
     <li>Under Rules you can say how the agents should work together, and who sums up as lead.</li>
-    <li>Write <code>/help</code> to see all commands, such as <code>/usage</code>, <code>/status</code>, <code>/lead @name</code>, <code>/summary</code>, <code>/archive</code> and <code>/leave</code>. Point at an agent at the top, or click it, to see its status and usage.</li>
+    <li>Write <code>/help</code> to see all commands, such as <code>/usage</code>, <code>/status</code>, <code>/lead @name</code>, <code>/summary</code>, <code>/clear</code>, <code>/archive</code> and <code>/leave</code>. Point at an agent at the top, or click it, to see its status and usage.</li>
   </ol>
   <h3>What is stored</h3>
   <ul>

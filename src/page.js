@@ -30,6 +30,7 @@ const TEXT = {
   leadAbout: "Change today's lead (/lead @name or /lead nobody)",
   leaveAbout: "Ask all or one agent to stop listening and leave",
   archiveAbout: "Move current messages into an archive subfolder",
+  clearAbout: "Clear this screen (keeps the messages and the agents' memory)",
   summaryAbout: "Ask the lead to summarize the current discussion",
   helpAbout: "List all commands",
   noAgent: "There is no agent called “{0}” here.",
@@ -50,6 +51,8 @@ const TEXT = {
   archiveConfirm: "Archive", archiveEmpty: "There are no messages to archive.",
   archived: "Moved {0} messages to archive/{1}.",
   archivedPartial: "Moved {0} messages to archive/{1}, then stopped: {2}",
+  archiveHidden: "{0} of them are hidden by /clear.",
+  cleared: "Screen cleared. All messages are kept.", clearEmpty: "There is nothing to clear.", earlier: "Show earlier messages ({0})",
   helpTitle: "Commands",
   helpMention: "Type @name anywhere to address one or more agents, or leave it out to write to everyone.",
   usageOf: "Usage of {0}", fiveHour: "5-hour limit", weekly: "Weekly limit", tokens: "This conversation", unknown: "Not available",
@@ -62,7 +65,7 @@ const TEXT = {
 const $ = (id) => document.getElementById(id);
 const NAME = /^[a-z0-9][a-z0-9-]{0,19}$/;
 let room = null;
-let settings = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30 };
+let settings = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30, cleared: "" }; // cleared: the last message that /clear hid
 let messages = [];
 let known = new Set();
 let agents = new Map();
@@ -144,9 +147,10 @@ async function enter(folder) {
   if (names.length && !names.includes("messages")) return notice(t("notEmpty"));
   await folder.getDirectoryHandle("messages", { create: true });
   await folder.getDirectoryHandle("agents", { create: true });
-  if (names.includes("settings.json")) settings = { ...settings, ...JSON.parse(await read(folder, "settings.json")) };
+  if (names.includes("settings.json")) settings = { ...settings, cleared: "", ...JSON.parse(await read(folder, "settings.json")) };
   else await write(folder, "settings.json", JSON.stringify(settings));
   if (!Number.isInteger(settings.limit) || settings.limit < 1 || settings.limit > 20) settings.limit = 4;
+  if (typeof settings.cleared !== "string") settings.cleared = "";
   if (!["ask", "answer", "every"].includes(settings.usage)) settings.usage = "ask";
   if (!Number.isInteger(settings.usageEvery) || settings.usageEvery < 1 || settings.usageEvery > 1440) settings.usageEvery = 30;
   if (!names.includes("RULES.md")) await write(folder, "RULES.md", $("defaults").textContent);
@@ -303,6 +307,7 @@ const COMMANDS = {
   "/status": "statusAbout",
   "/lead": "leadAbout",
   "/leave": "leaveAbout",
+  "/clear": "clearAbout",
   "/archive": "archiveAbout",
   "/summary": "summaryAbout",
   "/help": "helpAbout",
@@ -319,7 +324,7 @@ function parseSlash(text, agentMap = agents, currentLead = lead) {
   const cmd = `/${match[1].toLowerCase()}`;
   if (!Object.hasOwn(COMMANDS, cmd)) return null;
   const arg = (match[2] ?? "").trim();
-  if (cmd === "/help" || cmd === "/archive") {
+  if (cmd === "/help" || cmd === "/archive" || cmd === "/clear") {
     return arg ? { cmd, error: ["badCommand", cmd] } : { cmd, local: true };
   }
   if (cmd === "/lead") {
@@ -453,6 +458,15 @@ function format(text) {
   return made;
 }
 
+// What /clear left on the screen. Ids sort by time.
+const onScreen = (all, cleared) => all.filter((message) => message.id > cleared);
+async function setCleared(cleared) {
+  const next = { ...settings, cleared };
+  await write(room, "settings.json", JSON.stringify(next));
+  settings = next;
+  draw();
+}
+
 const nearEnd = () => $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
 // The way back to the newest message shows only while the human reads further up.
 const drawLatest = () => ($("latest").hidden = !room || nearEnd());
@@ -514,10 +528,22 @@ function draw(scroll) {
 
   const list = $("messages");
   const atEnd = nearEnd();
+  const visible = onScreen(sorted, settings.cleared);
+  const earlier = element("button", "", t("earlier", sorted.length - visible.length));
+  earlier.id = "earlier";
+  earlier.type = "button";
+  earlier.hidden = visible.length === sorted.length;
+  earlier.onclick = attempt(async () => {
+    const below = $("scroll").scrollHeight - $("scroll").scrollTop;
+    await setCleared("");
+    $("scroll").scrollTop = $("scroll").scrollHeight - below; // what was on the screen stays there
+    $("text").focus({ preventScroll: true });
+  });
   let last = null;
   let day = "";
   list.replaceChildren(
-    ...sorted.flatMap((message) => {
+    earlier,
+    ...visible.flatMap((message) => {
       const made = [];
       const time = timeOf(message.id);
       const date = time ? time.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" }) : day;
@@ -671,9 +697,17 @@ $("form").onsubmit = attempt(async (event) => {
     suggest();
     pendingArchive = messages.map((message) => message.id);
     if (!pendingArchive.length) return notice(t("archiveEmpty"));
-    $("archiveText").textContent = t("archiveBody", pendingArchive.length);
+    const hidden = messages.length - onScreen(messages, settings.cleared).length;
+    $("archiveText").textContent = [t("archiveBody", pendingArchive.length), hidden && t("archiveHidden", hidden)].filter(Boolean).join(" ");
     $("archiveDialog").showModal();
     return;
+  }
+  if (parsed?.cmd === "/clear") {
+    const shown = onScreen(messages, settings.cleared).map((message) => message.id).sort();
+    if (shown.length) await setCleared(shown.at(-1));
+    $("text").value = "";
+    suggest();
+    return notice(t(shown.length ? "cleared" : "clearEmpty"));
   }
   if (parsed?.cmd === "/lead") {
     if (parsed.target === null) {

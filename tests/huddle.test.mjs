@@ -394,6 +394,8 @@ test("malformed slash commands never fall through and /summary requires a lead u
   assert.deepEqual(plain(ctx.parseSlash("/leave @ghost now")), { cmd: "/leave", error: ["noAgent", "ghost"] });
   assert.deepEqual(plain(ctx.parseSlash("/archive now")), { cmd: "/archive", error: ["badCommand", "/archive"] });
   assert.deepEqual(plain(ctx.parseSlash("/lead @claude please")), { cmd: "/lead", error: ["badCommand", "/lead @name"] });
+  assert.deepEqual(plain(ctx.parseSlash("/clear")), { cmd: "/clear", local: true });
+  assert.deepEqual(plain(ctx.parseSlash("/clear all")), { cmd: "/clear", error: ["badCommand", "/clear"] });
   assert.deepEqual(plain(ctx.parseSlash("/help extra")), { cmd: "/help", error: ["badCommand", "/help"] });
   assert.deepEqual(plain(ctx.parseSlash("/leave @claude @antigravity")), { cmd: "/leave", to: "claude, antigravity" });
   assert.deepEqual(plain(ctx.parseSlash("/summary", ctx.agents, "")), { cmd: "/summary", error: ["needLead"] });
@@ -403,7 +405,7 @@ test("malformed slash commands never fall through and /summary requires a lead u
 
 test("page defines all room commands and never inserts raw HTML", () => {
   const pageSrc = fs.readFileSync(new URL("../src/page.js", import.meta.url), "utf8");
-  for (const cmd of ["/usage", "/status", "/lead", "/leave", "/archive", "/summary", "/help"]) {
+  for (const cmd of ["/usage", "/status", "/lead", "/leave", "/clear", "/archive", "/summary", "/help"]) {
     assert.ok(pageSrc.includes(`"${cmd}":`), `Missing command ${cmd}`);
   }
   assert.equal(pageSrc.includes("innerHTML"), false);
@@ -426,4 +428,14 @@ test("a listening agent writes down where the folder is", async () => {
   const folder = room();
   await waitForMessages(folder, "a", { timeout: 0.05, every: 10 });
   assert.equal(JSON.parse(fs.readFileSync(path.join(folder, "agents", "a.json"), "utf8")).folder, path.resolve(folder));
+});
+
+test("/clear hides what was there and shows what comes later", () => {
+  const page = fs.readFileSync(new URL("../src/page.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const ctx = {};
+  vm.runInNewContext(`${page.slice(page.indexOf("const onScreen"), page.indexOf("async function setCleared("))}\nthis.onScreen = onScreen;`, ctx);
+  const all = ["20260131T095958000Z-a-aaaa.md", "20260131T095959000Z-human-bbbb.md", "20260131T100000000Z-a-cccc.md"].map((id) => ({ id }));
+  assert.equal(ctx.onScreen(all, "").length, 3);
+  assert.deepEqual([...ctx.onScreen(all, all[1].id)], [all[2]]);
+  assert.equal(ctx.onScreen(all, all[2].id).length, 0);
 });

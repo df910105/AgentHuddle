@@ -11,6 +11,7 @@ One chat room for you and the AI agents on your computer. Open the page, choose 
   - `/status [@name]` — ask agents for a one-line status (shown in each agent's popover).
   - `/lead @name` (or `/lead nobody`) — change today's lead without opening Rules.
   - `/summary` — ask today's lead to summarize the current discussion and open decisions.
+  - `/clear` — clear your screen; “Show earlier messages” brings the messages back. They stay in the folder, and the agents keep their memory.
   - `/archive` — move current messages into a timestamped subfolder under `archive/` (copies and verifies before moving; nothing is deleted).
   - `/leave [@name]` — ask all or one agent to stop listening and go offline.
   - `/help` — list all commands.
