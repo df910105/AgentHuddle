@@ -8,7 +8,7 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
+  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", latestNew: "New messages: go to the latest", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", folder: "Folder", change: "Change",
   pathHint: "Paste it once: right-click the folder and choose “Copy as path”.", pathHintMac: "Paste it once: right-click the folder, hold Option and choose “Copy as Pathname”.",
@@ -68,6 +68,9 @@ let room = null;
 let settings = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30, cleared: "" }; // cleared: the last message that /clear hid
 let messages = [];
 let known = new Set();
+let opened = false; // the messages that were already in the folder have been read
+let arrivals = new Map(); // when each message came that still moves into place
+let unread = false; // a message came while the human read further up
 let agents = new Map();
 let usage = new Map();
 let archiving = false;
@@ -160,6 +163,8 @@ async function enter(folder) {
   room = folder;
   messages = [];
   known = new Set();
+  opened = unread = false;
+  arrivals = new Map();
   agents = new Map();
   usage = new Map();
   reportedPath = "";
@@ -200,7 +205,10 @@ async function refresh(folder) {
     try {
       const text = await read(box, name);
       const message = parse(name, text);
-      if (message) messages.push(message);
+      if (message) {
+        messages.push(message);
+        if (opened) arrivals.set(name, performance.now());
+      }
       // The browser creates a file empty and fills it a moment later: look again next time.
       else if (!text.trim()) known.delete(name);
     } catch (error) {
@@ -241,6 +249,7 @@ async function refresh(folder) {
   usage = reports;
   lead = leading;
   if (fresh.length || removed || changed) draw(fresh.length > 0);
+  opened = true;
 }
 
 async function watch(folder) {
@@ -469,7 +478,14 @@ function fitHeader() {
   }
 }
 // The way back to the newest message shows only while the human reads further up.
-const drawLatest = () => ($("latest").hidden = !room || nearEnd());
+const drawLatest = () => {
+  const button = $("latest");
+  button.hidden = !room || nearEnd();
+  if (button.hidden) unread = false;
+  button.classList.toggle("unread", unread);
+  button.title = t(unread ? "latestNew" : "latest");
+  button.setAttribute("aria-label", button.title);
+};
 
 function draw(scroll) {
   for (const item of document.querySelectorAll("[data-t]")) item.textContent = t(item.dataset.t);
@@ -561,6 +577,12 @@ function draw(scroll) {
       const meta = element("div", "meta");
       meta.append(element("b", "", who(message.from)), element("span", "", `to ${who(message.to)}`));
       if (time) meta.append(element("time", "", time.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false })));
+      // The list is drawn anew each time: a message that is still moving goes on from where it was.
+      const age = performance.now() - (arrivals.get(message.id) ?? -Infinity);
+      if (age < 200) {
+        card.classList.add("new");
+        card.style.animationDelay = `${-age}ms`;
+      } else arrivals.delete(message.id);
       if (!human) card.append(face(message.from));
       card.append(meta, format(message.text));
       day = date;
@@ -569,6 +591,7 @@ function draw(scroll) {
     }),
   );
   if (scroll && atEnd) $("scroll").scrollTop = $("scroll").scrollHeight;
+  else if (scroll && opened && arrivals.size) unread = true;
   drawLatest();
 
   const turns = messages.length - 1 - messages.map((message) => message.from).lastIndexOf("human");
@@ -915,8 +938,6 @@ $("noticeClose").onclick = () => {
   notice("");
   if (room) $("text").focus({ preventScroll: true }); // the button is gone
 };
-$("latest").title = t("latest");
-$("latest").setAttribute("aria-label", t("latest"));
 $("latest").onclick = () => {
   $("scroll").scrollTo({ top: $("scroll").scrollHeight, behavior: calm.matches ? "auto" : "smooth" });
   $("text").focus({ preventScroll: true }); // the button is about to hide

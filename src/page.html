@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{THEME_HASH}} {{SCRIPT_HASH}}; style-src {{STYLE_HASH}}; img-src data:; base-uri 'none'; form-action 'none'">
-<meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
-<title>AgentHuddle</title>
+<meta name="description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AgentHuddle: a chat room for you and your AI agents">
+<meta property="og:description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
+<title>AgentHuddle: a chat room for you and your AI agents</title>
 <script>{{THEME}}</script>
 <link rel="icon" type="image/svg+xml" href="{{ICON}}">
 <style>
@@ -115,6 +118,7 @@ main { flex: 1; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24
 /* Writing */
 footer { position: relative; padding: 0 20px 18px; }
 #latest { position: absolute; z-index: 4; bottom: calc(100% + 10px); left: 50%; translate: -50%; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; color: var(--link); box-shadow: 0 2px 10px rgb(28 26 34 / .2); }
+#latest.unread::after { content: ""; position: absolute; top: -1px; right: -1px; width: 12px; height: 12px; border: 2px solid var(--card); border-radius: 50%; background: var(--brand); }
 #form { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 2px 10px rgb(28 26 34 / .08); }
 #form:focus-within { border-color: var(--brand); }
 #text { grid-column: 1 / -1; resize: none; field-sizing: content; min-height: 44px; max-height: 40dvh; border: 0; background: none; padding: 8px 10px; outline: none; }
@@ -154,6 +158,7 @@ footer { position: relative; padding: 0 20px 18px; }
 /* The conversation plays once: an agent appears, types, then its message takes the place of the dots. */
 .scene div:nth-child(1) { --at: .4s; } .scene div:nth-child(2) { --at: 1.3s; } .scene div:nth-child(3) { --at: 3.6s; } .scene div:nth-child(4) { --at: 6s; }
 @media (prefers-reduced-motion: no-preference) {
+  .message.new { animation: rise .2s ease-out backwards; }
   .play .you p, .play .face { animation: rise .35s var(--at) backwards; }
   .play div:not(.you) p { animation: rise .3s calc(var(--at) + 1.4s) backwards; }
   .play .typing { animation: typing 1.4s var(--at) backwards; }

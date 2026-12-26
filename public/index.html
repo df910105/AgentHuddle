@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-xZfX/Dn9v/6HB0uWFftf1c+f3vT1MRqGHsONUST5gtc='; style-src 'sha256-+w7DdujgxQv9ji5BIkxK9FitS5py4WDJhun3RDI/ol0='; img-src data:; base-uri 'none'; form-action 'none'">
-<meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
-<title>AgentHuddle</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-c4AjO0ilREH4pcatL3APGuP/usPR1NVKmup4tqlkzA8='; style-src 'sha256-4hOwy8t6OJr6A9RALwMaNeSpJite4cq5yR3IES8Ks6s='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AgentHuddle: a chat room for you and your AI agents">
+<meta property="og:description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
+<title>AgentHuddle: a chat room for you and your AI agents</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
 try {
   const theme = localStorage.getItem("huddle-theme");
@@ -122,6 +125,7 @@ main { flex: 1; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24
 /* Writing */
 footer { position: relative; padding: 0 20px 18px; }
 #latest { position: absolute; z-index: 4; bottom: calc(100% + 10px); left: 50%; translate: -50%; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; color: var(--link); box-shadow: 0 2px 10px rgb(28 26 34 / .2); }
+#latest.unread::after { content: ""; position: absolute; top: -1px; right: -1px; width: 12px; height: 12px; border: 2px solid var(--card); border-radius: 50%; background: var(--brand); }
 #form { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 2px 10px rgb(28 26 34 / .08); }
 #form:focus-within { border-color: var(--brand); }
 #text { grid-column: 1 / -1; resize: none; field-sizing: content; min-height: 44px; max-height: 40dvh; border: 0; background: none; padding: 8px 10px; outline: none; }
@@ -161,6 +165,7 @@ footer { position: relative; padding: 0 20px 18px; }
 /* The conversation plays once: an agent appears, types, then its message takes the place of the dots. */
 .scene div:nth-child(1) { --at: .4s; } .scene div:nth-child(2) { --at: 1.3s; } .scene div:nth-child(3) { --at: 3.6s; } .scene div:nth-child(4) { --at: 6s; }
 @media (prefers-reduced-motion: no-preference) {
+  .message.new { animation: rise .2s ease-out backwards; }
   .play .you p, .play .face { animation: rise .35s var(--at) backwards; }
   .play div:not(.you) p { animation: rise .3s calc(var(--at) + 1.4s) backwards; }
   .play .typing { animation: typing 1.4s var(--at) backwards; }
@@ -693,7 +698,7 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
+  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", latestNew: "New messages: go to the latest", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", folder: "Folder", change: "Change",
   pathHint: "Paste it once: right-click the folder and choose “Copy as path”.", pathHintMac: "Paste it once: right-click the folder, hold Option and choose “Copy as Pathname”.",
@@ -753,6 +758,9 @@ let room = null;
 let settings = { paused: false, limit: 4, lead: null, leadDay: "", rotate: true, usage: "ask", usageEvery: 30, cleared: "" }; // cleared: the last message that /clear hid
 let messages = [];
 let known = new Set();
+let opened = false; // the messages that were already in the folder have been read
+let arrivals = new Map(); // when each message came that still moves into place
+let unread = false; // a message came while the human read further up
 let agents = new Map();
 let usage = new Map();
 let archiving = false;
@@ -845,6 +853,8 @@ async function enter(folder) {
   room = folder;
   messages = [];
   known = new Set();
+  opened = unread = false;
+  arrivals = new Map();
   agents = new Map();
   usage = new Map();
   reportedPath = "";
@@ -885,7 +895,10 @@ async function refresh(folder) {
     try {
       const text = await read(box, name);
       const message = parse(name, text);
-      if (message) messages.push(message);
+      if (message) {
+        messages.push(message);
+        if (opened) arrivals.set(name, performance.now());
+      }
       // The browser creates a file empty and fills it a moment later: look again next time.
       else if (!text.trim()) known.delete(name);
     } catch (error) {
@@ -926,6 +939,7 @@ async function refresh(folder) {
   usage = reports;
   lead = leading;
   if (fresh.length || removed || changed) draw(fresh.length > 0);
+  opened = true;
 }
 
 async function watch(folder) {
@@ -1154,7 +1168,14 @@ function fitHeader() {
   }
 }
 // The way back to the newest message shows only while the human reads further up.
-const drawLatest = () => ($("latest").hidden = !room || nearEnd());
+const drawLatest = () => {
+  const button = $("latest");
+  button.hidden = !room || nearEnd();
+  if (button.hidden) unread = false;
+  button.classList.toggle("unread", unread);
+  button.title = t(unread ? "latestNew" : "latest");
+  button.setAttribute("aria-label", button.title);
+};
 
 function draw(scroll) {
   for (const item of document.querySelectorAll("[data-t]")) item.textContent = t(item.dataset.t);
@@ -1246,6 +1267,12 @@ function draw(scroll) {
       const meta = element("div", "meta");
       meta.append(element("b", "", who(message.from)), element("span", "", `to ${who(message.to)}`));
       if (time) meta.append(element("time", "", time.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false })));
+      // The list is drawn anew each time: a message that is still moving goes on from where it was.
+      const age = performance.now() - (arrivals.get(message.id) ?? -Infinity);
+      if (age < 200) {
+        card.classList.add("new");
+        card.style.animationDelay = `${-age}ms`;
+      } else arrivals.delete(message.id);
       if (!human) card.append(face(message.from));
       card.append(meta, format(message.text));
       day = date;
@@ -1254,6 +1281,7 @@ function draw(scroll) {
     }),
   );
   if (scroll && atEnd) $("scroll").scrollTop = $("scroll").scrollHeight;
+  else if (scroll && opened && arrivals.size) unread = true;
   drawLatest();
 
   const turns = messages.length - 1 - messages.map((message) => message.from).lastIndexOf("human");
@@ -1600,8 +1628,6 @@ $("noticeClose").onclick = () => {
   notice("");
   if (room) $("text").focus({ preventScroll: true }); // the button is gone
 };
-$("latest").title = t("latest");
-$("latest").setAttribute("aria-label", t("latest"));
 $("latest").onclick = () => {
   $("scroll").scrollTo({ top: $("scroll").scrollHeight, behavior: calm.matches ? "auto" : "smooth" });
   $("text").focus({ preventScroll: true }); // the button is about to hide
