@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sr70IWcheCtXTTG0NI0iO11U0rJKuWJc5WD4Nh8MzPs='; style-src 'sha256-kcmXgh7uKWwYwKld6TDS/cy1XUPDzUuY2A7XujsTIyo='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-D9/ksOpqosf1lpN1+u4y762NryA/I9+NdRF8ZSablTY='; style-src 'sha256-kcmXgh7uKWwYwKld6TDS/cy1XUPDzUuY2A7XujsTIyo='; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <style>
@@ -492,8 +492,8 @@ $("form").onsubmit = attempt(async (event) => {
   if (!text) return;
   $("text").value = "";
   const stamp = new Date().toISOString().replace(/[-:.]/g, "");
-  const box = await room.getDirectoryHandle("messages");
   try {
+    const box = await room.getDirectoryHandle("messages");
     await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${$("to").value}\n\n${text}\n`);
   } catch (error) {
     $("text").value = text;

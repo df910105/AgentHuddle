@@ -208,8 +208,8 @@ $("form").onsubmit = attempt(async (event) => {
   if (!text) return;
   $("text").value = "";
   const stamp = new Date().toISOString().replace(/[-:.]/g, "");
-  const box = await room.getDirectoryHandle("messages");
   try {
+    const box = await room.getDirectoryHandle("messages");
     await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${$("to").value}\n\n${text}\n`);
   } catch (error) {
     $("text").value = text;
