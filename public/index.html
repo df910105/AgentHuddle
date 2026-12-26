@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-0QRTxpiNhctDPV+f6rhaZxPlPmczQBmrTb8CfGDsrHU='; style-src 'sha256-9QGRukya47dcuL26xfF7ALn8Jii3n6EHGQG9x9AZYYo='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-iHHjBF1yxR80MPLYsqABHIVX4VUqlUuGEwzsr8AyA+4='; style-src 'sha256-UlaTnVW5EYh+W6bQ4wEGmVJ8FrPyznzjmzOVuov6/3A='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -105,8 +105,9 @@ footer { position: relative; padding: 0 20px 18px; }
 #menu [aria-selected="true"] { background: var(--code); }
 #menu small { display: block; font-weight: 400; color: var(--soft); }
 #form .main { grid-column: 3; padding-inline: 22px; }
-#notice { width: fit-content; max-width: min(860px, 100%); margin: 0 auto 10px; padding: 6px 16px; border-radius: 99px; background: var(--warn-bg); color: var(--warn); font-size: .93rem; }
-#notice:empty { display: none; }
+#notice { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: min(860px, 100%); margin: 0 auto 10px; padding: 4px 6px 4px 16px; border-radius: 20px; background: var(--warn-bg); color: var(--warn); font-size: .93rem; }
+#noticeClose { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; }
+#noticeClose:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 
 /* First page */
 #start { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px 56px; align-items: center; max-width: 1080px; margin: 0 auto; min-height: 100%; }
@@ -127,7 +128,7 @@ footer { position: relative; padding: 0 20px 18px; }
 .typing { position: absolute; left: 46px; bottom: 0; display: flex; gap: 5px; padding: 15px 16px; border-radius: 18px 18px 18px 5px; background: light-dark(#fff, #463471); opacity: 0; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: light-dark(#7c3aed, #cdb8ff); }
 #replay { position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 38px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: light-dark(#fff, #463471); }
-#replay svg, #latest svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#replay svg, #latest svg, #noticeClose svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The conversation plays once: an agent appears, types, then its message takes the place of the dots. */
 .scene div:nth-child(1) { --at: .4s; } .scene div:nth-child(2) { --at: 1.3s; } .scene div:nth-child(3) { --at: 3.6s; } .scene div:nth-child(4) { --at: 6s; }
@@ -209,7 +210,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
 </main>
 <footer>
   <button id="latest" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
-  <p id="notice" role="status"></p>
+  <div id="notice" hidden><span id="noticeText" role="status"></span><button id="noticeClose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <form id="form" class="column" hidden>
     <ul id="menu" role="listbox" aria-label="Suggestions" hidden></ul>
     <textarea id="text" rows="1" maxlength="20000" role="combobox" aria-autocomplete="list" aria-controls="menu" aria-expanded="false"></textarea>
@@ -735,6 +736,8 @@ let archiving = false;
 let pendingArchive = [];
 let reportedPath = ""; // where the folder is, as the last agent that listened wrote it
 let pinned = ""; // the agent whose usage stays open after a click
+let tip = { text: "", key: "" }; // the standing notice, such as "Paused"
+let dismissed = ""; // the key of the standing notice that the human closed
 let choices = [];
 let choice = 0;
 let previous = null;
@@ -1068,7 +1071,10 @@ function take(i) {
   $("text").setRangeText(`${choices[i]} `, start, at, "end");
   suggest();
 }
-const notice = (text) => ($("notice").textContent = text);
+function notice(text) {
+  $("noticeText").textContent = text;
+  $("notice").hidden = !text;
+}
 function element(tag, className, text) {
   const made = document.createElement(tag);
   if (className) made.className = className;
@@ -1234,7 +1240,11 @@ function draw(scroll) {
     : LEAVE.test(lastMsg.text) ? t("leaveAsked", who(lastMsg.to))
     : SUMMARY.test(lastMsg.text) ? t("summaryAsked", who(lastMsg.to))
     : "" : "";
-  notice(settings.paused ? t("paused") : !agents.size ? t("empty") : turns >= settings.limit ? t("limit", turns) : cmdHint);
+  const text = settings.paused ? t("paused") : !agents.size ? t("empty") : turns >= settings.limit ? t("limit", turns) : cmdHint;
+  // The room is drawn often: a closed notice stays away until it changes or the human writes again.
+  tip = { text, key: `${text}${messages.findLast((message) => message.from === "human")?.id ?? ""}` };
+  if (tip.key !== dismissed) dismissed = "";
+  notice(dismissed ? "" : text);
 }
 
 // Moves only the confirmed message files into archive/<timestamp>/ as raw bytes, verifying both the copy and that the original did not change before removing it.
@@ -1553,6 +1563,13 @@ $("theme").onclick = () => {
   if (calm.matches || !document.startViewTransition) return switchTheme();
   // A second click skips the running fade; that is no error.
   document.startViewTransition(switchTheme).ready.catch(() => {});
+};
+$("noticeClose").title = t("close");
+$("noticeClose").setAttribute("aria-label", t("close"));
+$("noticeClose").onclick = () => {
+  if ($("noticeText").textContent === tip.text) dismissed = tip.key;
+  notice("");
+  if (room) $("text").focus({ preventScroll: true }); // the button is gone
 };
 $("latest").title = t("latest");
 $("latest").setAttribute("aria-label", t("latest"));

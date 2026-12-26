@@ -75,6 +75,8 @@ let archiving = false;
 let pendingArchive = [];
 let reportedPath = ""; // where the folder is, as the last agent that listened wrote it
 let pinned = ""; // the agent whose usage stays open after a click
+let tip = { text: "", key: "" }; // the standing notice, such as "Paused"
+let dismissed = ""; // the key of the standing notice that the human closed
 let choices = [];
 let choice = 0;
 let previous = null;
@@ -408,7 +410,10 @@ function take(i) {
   $("text").setRangeText(`${choices[i]} `, start, at, "end");
   suggest();
 }
-const notice = (text) => ($("notice").textContent = text);
+function notice(text) {
+  $("noticeText").textContent = text;
+  $("notice").hidden = !text;
+}
 function element(tag, className, text) {
   const made = document.createElement(tag);
   if (className) made.className = className;
@@ -574,7 +579,11 @@ function draw(scroll) {
     : LEAVE.test(lastMsg.text) ? t("leaveAsked", who(lastMsg.to))
     : SUMMARY.test(lastMsg.text) ? t("summaryAsked", who(lastMsg.to))
     : "" : "";
-  notice(settings.paused ? t("paused") : !agents.size ? t("empty") : turns >= settings.limit ? t("limit", turns) : cmdHint);
+  const text = settings.paused ? t("paused") : !agents.size ? t("empty") : turns >= settings.limit ? t("limit", turns) : cmdHint;
+  // The room is drawn often: a closed notice stays away until it changes or the human writes again.
+  tip = { text, key: `${text}${messages.findLast((message) => message.from === "human")?.id ?? ""}` };
+  if (tip.key !== dismissed) dismissed = "";
+  notice(dismissed ? "" : text);
 }
 
 // Moves only the confirmed message files into archive/<timestamp>/ as raw bytes, verifying both the copy and that the original did not change before removing it.
@@ -893,6 +902,13 @@ $("theme").onclick = () => {
   if (calm.matches || !document.startViewTransition) return switchTheme();
   // A second click skips the running fade; that is no error.
   document.startViewTransition(switchTheme).ready.catch(() => {});
+};
+$("noticeClose").title = t("close");
+$("noticeClose").setAttribute("aria-label", t("close"));
+$("noticeClose").onclick = () => {
+  if ($("noticeText").textContent === tip.text) dismissed = tip.key;
+  notice("");
+  if (room) $("text").focus({ preventScroll: true }); // the button is gone
 };
 $("latest").title = t("latest");
 $("latest").setAttribute("aria-label", t("latest"));
