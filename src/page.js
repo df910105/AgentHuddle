@@ -224,7 +224,8 @@ function draw(scroll) {
       if (date !== day) made.push(element("div", "day", date));
       const human = message.from === "human";
       // Messages from one sender to the same reader within five minutes stand together under one name.
-      const next = date === day && last && last.from === message.from && last.to === message.to && time - timeOf(last.id) < 300000;
+      const before = last && timeOf(last.id);
+      const next = time && before && date === day && last.from === message.from && last.to === message.to && time - before < 300000;
       const card = element("article", `message${human ? " human" : ""}${next ? " next" : ""}`);
       const meta = element("div", "meta");
       meta.append(element("b", "", who(message.from)), element("span", "", `to ${who(message.to)}`));
