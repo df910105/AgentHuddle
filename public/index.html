@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-W4j+tpVmRL0Bylf3m71ezUoCRZzG1XvDY+/aO3DyZGM='; style-src 'sha256-3fA9J7Qk1Rrdnp45tGoCAbxTPvZp4U+2tq51ipq83MU='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-0O9gZZi7MEaZP/M2WNhzJ29mFRiF7RVK6iFEh0wj9Nw='; style-src 'sha256-3fA9J7Qk1Rrdnp45tGoCAbxTPvZp4U+2tq51ipq83MU='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <script>// Runs in the head, so that the chosen theme is there before the page is drawn.
@@ -233,6 +233,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <form id="rulesForm">
     <h2 id="rulesTitle" data-t="rules"></h2>
     <label><span data-t="rulesText"></span><textarea id="rulesText" rows="9" maxlength="4000"></textarea></label>
+    <p class="soft"><button type="button" id="rulesReset" data-t="rulesReset"></button></p>
     <div class="line"><label class="line"><span data-t="lead"></span><select id="lead"></select></label><label class="check"><input id="rotate" type="checkbox"><span data-t="rotate"></span></label></div>
     <p class="soft" data-t="leadHint"></p>
     <label class="line"><span data-t="limitLabel"></span><input id="limit" type="number" min="1" max="20" step="1" required></label>
@@ -670,6 +671,7 @@ const TEXT = {
   rules: "Rules", rulesText: "Rules for the agents in this room", lead: "Lead today", nobody: "Nobody", rotate: "Another agent every day",
   leadHint: "The lead collects the views of the others and gives you one summary.", limitLabel: "Agent messages in a row before they wait for you (1 to 20)",
   rulesHint: "The agents get changes with their next message. Rules never give permission to push, delete or publish.", save: "Save", cancel: "Cancel",
+  rulesReset: "Reset to default",
   saved: "Saved. The agents get the rules with their next message.",
   limit: "The agents have sent {0} messages in a row and now wait for you.",
   to: "To {0}", roomCommand: "Room command (not sent to agents)",
@@ -1487,6 +1489,11 @@ $("rules").onclick = attempt(async () => {
 });
 $("lead").onchange = () => ($("rotate").disabled = !$("lead").value);
 $("usageWhen").onchange = () => ($("usageMinutes").hidden = $("usageEvery").disabled = $("usageWhen").value !== "every");
+// Only fills the text field: nothing changes in the folder until the human saves.
+$("rulesReset").onclick = () => {
+  $("rulesText").value = $("defaults").textContent.trim();
+  $("rulesText").scrollTop = 0;
+};
 $("rulesCancel").onclick = () => $("rulesDialog").close();
 $("rulesForm").onsubmit = async (event) => {
   event.preventDefault();

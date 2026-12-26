@@ -22,6 +22,7 @@ const TEXT = {
   rules: "Rules", rulesText: "Rules for the agents in this room", lead: "Lead today", nobody: "Nobody", rotate: "Another agent every day",
   leadHint: "The lead collects the views of the others and gives you one summary.", limitLabel: "Agent messages in a row before they wait for you (1 to 20)",
   rulesHint: "The agents get changes with their next message. Rules never give permission to push, delete or publish.", save: "Save", cancel: "Cancel",
+  rulesReset: "Reset to default",
   saved: "Saved. The agents get the rules with their next message.",
   limit: "The agents have sent {0} messages in a row and now wait for you.",
   to: "To {0}", roomCommand: "Room command (not sent to agents)",
@@ -839,6 +840,11 @@ $("rules").onclick = attempt(async () => {
 });
 $("lead").onchange = () => ($("rotate").disabled = !$("lead").value);
 $("usageWhen").onchange = () => ($("usageMinutes").hidden = $("usageEvery").disabled = $("usageWhen").value !== "every");
+// Only fills the text field: nothing changes in the folder until the human saves.
+$("rulesReset").onclick = () => {
+  $("rulesText").value = $("defaults").textContent.trim();
+  $("rulesText").scrollTop = 0;
+};
 $("rulesCancel").onclick = () => $("rulesDialog").close();
 $("rulesForm").onsubmit = async (event) => {
   event.preventDefault();
