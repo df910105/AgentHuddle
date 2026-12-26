@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7z2I9fyeYtCw1k0CfTXtyZ/r7MLVoz4glucw+3qJcHs='; style-src 'sha256-IMJgtL25zlvJfcKYN/4H0k4f/jpp39Sq5WhbQH4gZ1k='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lysiWcUBMsc1nisDnWpV+3qH6zLWSoKt4eSGzr8JYes='; style-src 'sha256-IMJgtL25zlvJfcKYN/4H0k4f/jpp39Sq5WhbQH4gZ1k='; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
 <style>
@@ -342,9 +342,18 @@ async function refresh(folder) {
   const fresh = [];
   for await (const name of box.keys()) if (name.endsWith(".md") && !known.has(name)) fresh.push(name);
   for (const name of fresh.sort()) {
-    const message = parse(name, await read(box, name));
+    if (known.has(name)) continue; // another refresh took it meanwhile
     known.add(name);
-    if (message) messages.push(message);
+    try {
+      const text = await read(box, name);
+      const message = parse(name, text);
+      if (message) messages.push(message);
+      // The browser creates a file empty and fills it a moment later: look again next time.
+      else if (!text.trim()) known.delete(name);
+    } catch (error) {
+      known.delete(name);
+      throw error;
+    }
   }
   const people = await folder.getDirectoryHandle("agents");
   const found = new Map();

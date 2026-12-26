@@ -91,9 +91,18 @@ async function refresh(folder) {
   const fresh = [];
   for await (const name of box.keys()) if (name.endsWith(".md") && !known.has(name)) fresh.push(name);
   for (const name of fresh.sort()) {
-    const message = parse(name, await read(box, name));
+    if (known.has(name)) continue; // another refresh took it meanwhile
     known.add(name);
-    if (message) messages.push(message);
+    try {
+      const text = await read(box, name);
+      const message = parse(name, text);
+      if (message) messages.push(message);
+      // The browser creates a file empty and fills it a moment later: look again next time.
+      else if (!text.trim()) known.delete(name);
+    } catch (error) {
+      known.delete(name);
+      throw error;
+    }
   }
   const people = await folder.getDirectoryHandle("agents");
   const found = new Map();
