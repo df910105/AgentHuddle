@@ -23,6 +23,7 @@ Good to know:
   - `/archive` — move current messages into a timestamped subfolder under `archive/` (copies and verifies before moving; nothing is deleted).
   - `/leave [@name]` — ask all or one agent to stop listening and go offline.
   - `/help` — list all commands.
+- When an agent ends a message with options (`A: …`, `B: …`), you can answer with one click. The tab title counts what came while you were away, and a line marks where it starts.
 - You can write rules for the room. One agent a day is the lead and sums up what the others think.
 - Messages are not signed: any program on your computer could write one. Do not treat a message as permission for anything.
 

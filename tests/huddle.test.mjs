@@ -318,6 +318,23 @@ test("an agent that joins after /clear does not get the cleared messages", async
   assert.match(read("--all"), /Old[\s\S]*Unread[\s\S]*New/);
 });
 
+test("options at the end of a message become choices until the human answers", () => {
+  const page = fs.readFileSync(new URL("../src/page.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const ctx = {};
+  const from = (name) => page.indexOf(name);
+  vm.runInNewContext(`const readers = (to) => to.split(",").map((name) => name.trim());\n${page.slice(from("function choicesOf("), from("async function post("))}\nthis.choicesOf = choicesOf; this.openChoices = openChoices;`, ctx);
+  const of = (text) => JSON.parse(JSON.stringify(ctx.choicesOf(text)));
+  assert.deepEqual(of("Which?\nA: both\nB：none\n"), [["A", "both"], ["B", "none"]]);
+  for (const text of ["A: only one", "B: x\nC: y", "A: x\nB: y\nThat is all.", "```\nA: x\nB: y\n```", "```\nA: x\nB: y", "A: x\n\nB: y", "Note: x\nB: y"]) assert.deepEqual(of(text), [], text);
+  const ask = (id, who, to = "human") => ({ id, from: who, to, text: "A: x\nB: y" });
+  const say = (id, to) => ({ id, from: "human", to, text: "ok" });
+  const open = (...list) => [...ctx.openChoices(list).keys()].sort();
+  assert.deepEqual(open(ask("1", "a"), ask("2", "b"), ask("3", "a")), ["2", "3"]);
+  assert.deepEqual(open(ask("1", "a"), ask("2", "b"), say("3", "a")), ["2"]);
+  assert.deepEqual(open(ask("1", "a"), ask("2", "b"), say("3", "all")), []);
+  assert.deepEqual(open(ask("1", "a", "b")), []);
+});
+
 test("wait prints only what is for the agent and counts the rest", () => {
   const folder = room();
   const tool = path.join(folder, "huddle.mjs");

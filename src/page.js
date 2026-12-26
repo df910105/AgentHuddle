@@ -8,7 +8,7 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", latestNew: "New messages: go to the latest", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
+  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", replay: "Play again", latest: "Go to the latest message", latestNew: "New messages: go to the latest", newMessages: "New messages", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", folder: "Folder", change: "Change",
   pathHint: "Paste it once: right-click the folder and choose “Copy as path”.", pathHintMac: "Paste it once: right-click the folder, hold Option and choose “Copy as Pathname”.",
@@ -71,6 +71,8 @@ let known = new Set();
 let opened = false; // the messages that were already in the folder have been read
 let arrivals = new Map(); // when each message came that still moves into place
 let unread = false; // a message came while the human read further up
+let missed = 0; // messages of agents that came while the page was out of sight
+let mark = ""; // the first of them: a line stands above it
 let agents = new Map();
 let usage = new Map();
 let archiving = false;
@@ -164,6 +166,8 @@ async function enter(folder) {
   messages = [];
   known = new Set();
   opened = unread = false;
+  missed = 0;
+  mark = "";
   arrivals = new Map();
   agents = new Map();
   usage = new Map();
@@ -174,7 +178,7 @@ async function enter(folder) {
   $("start").hidden = true;
   $("room").textContent = $("room").title = folder.name;
   $("room").hidden = false;
-  document.title = `${folder.name} · AgentHuddle`;
+  drawTitle();
   $("tools").hidden = $("form").hidden = false;
   draw();
   watch(folder);
@@ -208,6 +212,11 @@ async function refresh(folder) {
       if (message) {
         messages.push(message);
         if (opened) arrivals.set(name, performance.now());
+        if (opened && document.hidden && message.from !== "human") {
+          missed++;
+          mark ||= name;
+          drawTitle();
+        }
       }
       // The browser creates a file empty and fills it a moment later: look again next time.
       else if (!text.trim()) known.delete(name);
@@ -468,6 +477,42 @@ async function setCleared(cleared) {
   draw();
 }
 
+// Options an agent offers: lines "A: …", "B: …" at the very end of its message, at least two and in order.
+function choicesOf(text) {
+  // What stands in a ``` block is only shown, also when the block is not closed.
+  const lines = text.replace(/^```[\s\S]*?(?:^```[ \t]*$|(?![\s\S]))/gm, "```").trimEnd().split("\n");
+  const found = [];
+  while (lines.length) {
+    const option = lines.pop().match(/^([A-F])[ \t]*[:：][ \t]*(\S.*)$/);
+    if (!option) break;
+    found.unshift([option[1], option[2].trim()]);
+  }
+  return found.length > 1 && found.every(([letter], i) => letter === "ABCDEF"[i]) ? found : [];
+}
+// The questions that still wait: the newest of each agent, until the human writes to that agent.
+function openChoices(sorted) {
+  const open = new Map();
+  for (const { id, from, to, text } of sorted) {
+    const names = readers(to);
+    if (from === "human") {
+      for (const agent of open.keys()) if (names.includes("all") || names.includes(agent)) open.delete(agent);
+    } else if (names.includes("human") || names.includes("all")) {
+      const options = choicesOf(text);
+      if (options.length) open.set(from, { id, options });
+    }
+  }
+  return new Map([...open.values()].map(({ id, options }) => [id, options]));
+}
+async function post(to, text) {
+  const stamp = new Date().toISOString().replace(/[-:.]/g, "");
+  const box = await room.getDirectoryHandle("messages");
+  await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${to}\n\n${text}\n`);
+  mark = "";
+}
+// The tab counts what came while the human looked elsewhere.
+function drawTitle() {
+  document.title = `${missed ? `(${missed}) ` : ""}${room.name} · AgentHuddle`;
+}
 const nearEnd = () => $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 160;
 // Takes as much away from the header as one line needs. It measures, because names and the number of agents differ.
 function fitHeader() {
@@ -560,6 +605,7 @@ function draw(scroll) {
     $("scroll").scrollTop = $("scroll").scrollHeight - below; // what was on the screen stays there
     $("text").focus({ preventScroll: true });
   });
+  const asking = openChoices(sorted);
   let last = null;
   let day = "";
   list.replaceChildren(
@@ -569,10 +615,12 @@ function draw(scroll) {
       const time = timeOf(message.id);
       const date = time ? time.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" }) : day;
       if (date !== day) made.push(element("div", "day", date));
+      const unseen = message.id === mark;
+      if (unseen) made.push(element("div", "day unseen", t("newMessages")));
       const human = message.from === "human";
       // Messages from one sender to the same reader within five minutes stand together under one name.
       const before = last && timeOf(last.id);
-      const next = time && before && date === day && last.from === message.from && last.to === message.to && time - before < 300000;
+      const next = !unseen && time && before && date === day && last.from === message.from && last.to === message.to && time - before < 300000;
       const card = element("article", `message${human ? " human" : ""}${next ? " next" : ""}`);
       const meta = element("div", "meta");
       meta.append(element("b", "", who(message.from)), element("span", "", `to ${who(message.to)}`));
@@ -585,6 +633,30 @@ function draw(scroll) {
       } else arrivals.delete(message.id);
       if (!human) card.append(face(message.from));
       card.append(meta, format(message.text));
+      const options = asking.get(message.id);
+      if (options) {
+        card.classList.add("asks");
+        const row = element("div", "choices");
+        for (const [letter, label] of options) {
+          const button = element("button", "", `${letter}: ${label}`);
+          button.type = "button";
+          // An ordinary message of the human, the same as if typed: never more than that.
+          button.onclick = attempt(async () => {
+            for (const other of row.children) other.disabled = true;
+            try {
+              await post(message.from, `@${message.from} ${letter}: ${label}`);
+            } catch (error) {
+              draw();
+              throw error;
+            }
+            $("scroll").scrollTop = $("scroll").scrollHeight;
+            $("text").focus({ preventScroll: true }); // the button is about to go
+            await refresh(room);
+          });
+          row.append(button);
+        }
+        card.append(row);
+      }
       day = date;
       last = message;
       return [...made, card];
@@ -763,10 +835,8 @@ $("form").onsubmit = attempt(async (event) => {
   const to = parsed ? parsed.to : receivers(text);
   $("text").value = "";
   suggest();
-  const stamp = new Date().toISOString().replace(/[-:.]/g, "");
   try {
-    const box = await room.getDirectoryHandle("messages");
-    await write(box, `${stamp}-human-${Math.random().toString(36).slice(2, 6)}.md`, `from: human\nto: ${to}\n\n${parsed ? text.replace("／", "/") : text}\n`);
+    await post(to, parsed ? text.replace("／", "/") : text);
   } catch (error) {
     $("text").value = text;
     suggest();
@@ -938,6 +1008,21 @@ $("noticeClose").onclick = () => {
   notice("");
   if (room) $("text").focus({ preventScroll: true }); // the button is gone
 };
+document.addEventListener("visibilitychange", () => {
+  if (!room) return;
+  if (document.hidden) {
+    // The line has been seen; the next absence gets its own.
+    if (mark) {
+      mark = "";
+      draw();
+    }
+    return;
+  }
+  missed = 0;
+  drawTitle();
+  const line = document.querySelector(".day.unseen");
+  if (line && line.getBoundingClientRect().top < $("scroll").getBoundingClientRect().top) line.scrollIntoView({ block: "start" });
+});
 $("latest").onclick = () => {
   $("scroll").scrollTo({ top: $("scroll").scrollHeight, behavior: calm.matches ? "auto" : "smooth" });
   $("text").focus({ preventScroll: true }); // the button is about to hide
