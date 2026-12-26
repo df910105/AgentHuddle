@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { asksLeave, asksStatus, asksSummary, asksUsage, isFor, leadOf, leaveRoom, newRules, parseMessage, readMessages, saveUsage, sendMessage, usageDue, waitForMessages } from "../src/huddle.mjs";
+import { asksLeave, asksStatus, asksSummary, asksUsage, isFor, leadOf, leaveRoom, newRules, parseMessage, readMessages, roomRules, saveUsage, sendMessage, usageDue, waitForMessages } from "../src/huddle.mjs";
 
 const room = () => fs.mkdtempSync(path.join(os.tmpdir(), "huddle-"));
 let count = 0;
@@ -524,4 +524,15 @@ test("/clear hides what was there and shows what comes later", () => {
   assert.equal(ctx.onScreen(all, "").length, 3);
   assert.deepEqual([...ctx.onScreen(all, all[1].id)], [all[2]]);
   assert.equal(ctx.onScreen(all, all[2].id).length, 0);
+});
+
+test("a removed agent has no part in the lead until it is heard from again", () => {
+  const folder = room();
+  fs.mkdirSync(path.join(folder, "agents"));
+  const at = Date.now() - 60000;
+  for (const name of ["a", "b"]) fs.writeFileSync(path.join(folder, "agents", `${name}.json`), JSON.stringify({ state: "away", at }));
+  fs.writeFileSync(path.join(folder, "settings.json"), JSON.stringify({ lead: null, rotate: false, removed: { a: at + 1000 } }));
+  assert.match(roomRules(folder), /Lead today: b\./);
+  sendMessage(folder, { from: "a", to: "human", text: "back" });
+  assert.match(roomRules(folder), /Lead today: a\./);
 });

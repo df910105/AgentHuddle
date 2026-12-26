@@ -96,13 +96,24 @@ export function leadOf({ lead, leadDay, rotate }, names, today) {
   const at = Math.max(0, sorted.indexOf(lead)) + days;
   return sorted[((at % sorted.length) + sorted.length) % sorted.length];
 }
+// An agent the human removed from the room stays away until it does or says something after that.
+function isRemoved(removed, name, at, messages) {
+  const since = removed?.[name];
+  if (!(since > 0 && since < 1e14) || at > since) return false;
+  const stamp = new Date(since).toISOString().replace(/[-:.]/g, "");
+  return !messages.some((message) => message.from === name && message.id > stamp);
+}
 const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 
 function agentNames(room) {
   const folder = path.join(room, "agents");
   const files = fs.existsSync(folder) ? fs.readdirSync(folder) : [];
   const listed = files.filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5));
-  return [...new Set([...listed, ...readMessages(room).map((message) => message.from)])].filter((name) => NAME.test(name) && name !== "human");
+  const messages = readMessages(room);
+  const { removed } = settings(room);
+  return [...new Set([...listed, ...messages.map((message) => message.from)])].filter(
+    (name) => NAME.test(name) && name !== "human" && !isRemoved(removed, name, readJson(path.join(folder, `${name}.json`), {}).at, messages),
+  );
 }
 
 export function roomRules(room) {

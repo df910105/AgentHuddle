@@ -57,6 +57,7 @@ const TEXT = {
   helpMention: "Type @name anywhere to address one or more agents, or @all for everyone. Without a name, the message goes to today's lead, or to everyone if the lead is not there.",
   usageOf: "Usage of {0}", fiveHour: "5-hour limit", weekly: "Weekly limit", tokens: "This conversation", unknown: "Not available",
   used: "{0}% used", resets: "resets {0}", wasReset: "old number, reset {0}", tokenCount: "{0} tokens", tokenOf: "{0} of {1} tokens",
+  removeAgent: "Remove from room", removed: "{0} is hidden until it comes back. Its messages stay.",
   reported: "Reported {0}", noReport: "No report yet. Write /usage to ask.",
   usageWhen: "Agents report their usage", usageAsk: "only when I write /usage", usageAnswer: "with every answer", usageEvery: "with an answer, at most every", minutes: "minutes",
   usageHint: "No agent is woken only for a report. An agent that has reached its limit cannot report; you then see its last numbers.",
@@ -95,6 +96,13 @@ function leadOf({ lead, leadDay, rotate }, names, today) {
   const days = rotate ? Math.round((Date.parse(today) - (Date.parse(leadDay) || 0)) / 86400000) : 0;
   const at = Math.max(0, sorted.indexOf(lead)) + days;
   return sorted[((at % sorted.length) + sorted.length) % sorted.length];
+}
+// An agent the human removed from the room stays away until it does or says something after that.
+function isRemoved(removed, name, at, messages) {
+  const since = removed?.[name];
+  if (!(since > 0 && since < 1e14) || at > since) return false;
+  const stamp = new Date(since).toISOString().replace(/[-:.]/g, "");
+  return !messages.some((message) => message.from === name && message.id > stamp);
 }
 const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 
@@ -153,10 +161,11 @@ async function enter(folder) {
   if (names.length && !names.includes("messages")) return notice(t("notEmpty"));
   await folder.getDirectoryHandle("messages", { create: true });
   await folder.getDirectoryHandle("agents", { create: true });
-  if (names.includes("settings.json")) settings = { ...settings, cleared: "", ...JSON.parse(await read(folder, "settings.json")) };
+  if (names.includes("settings.json")) settings = { ...settings, cleared: "", removed: {}, ...JSON.parse(await read(folder, "settings.json")) };
   else await write(folder, "settings.json", JSON.stringify(settings));
   if (!Number.isInteger(settings.limit) || settings.limit < 1 || settings.limit > 20) settings.limit = 4;
   if (typeof settings.cleared !== "string") settings.cleared = "";
+  if (typeof settings.removed !== "object" || !settings.removed) settings.removed = {};
   if (!["ask", "answer", "every"].includes(settings.usage)) settings.usage = "ask";
   if (!Number.isInteger(settings.usageEvery) || settings.usageEvery < 1 || settings.usageEvery > 1440) settings.usageEvery = 30;
   if (!names.includes("RULES.md")) await write(folder, "RULES.md", $("defaults").textContent);
@@ -235,6 +244,7 @@ async function refresh(folder) {
   }
   const people = await folder.getDirectoryHandle("agents");
   const found = new Map();
+  const seenAt = new Map();
   const reports = new Map();
   let newest = { path: "", at: -1 };
   for await (const name of people.keys()) {
@@ -253,12 +263,14 @@ async function refresh(folder) {
       const { state, at, folder: place } = JSON.parse(await read(people, name));
       const path = placeOf(place, folder.name);
       if (path && at > newest.at) newest = { path, at };
+      seenAt.set(agent, at);
       found.set(agent, state === "listening" && Date.now() - at > 20000 ? "away" : state);
     } catch {
       found.set(agent, agents.get(agent) ?? "away");
     }
   }
   for (const { from } of messages) if (from !== "human" && !found.has(from)) found.set(from, "away");
+  for (const name of [...found.keys()]) if (isRemoved(settings.removed, name, seenAt.get(name), messages)) found.delete(name);
   const leading = leadOf(settings, [...found.keys()], localDay());
   const changed = leading !== lead || JSON.stringify([...found]) !== JSON.stringify([...agents]) || JSON.stringify([...reports]) !== JSON.stringify([...usage]);
   agents = found;
@@ -485,6 +497,21 @@ async function setCleared(cleared) {
   draw();
 }
 
+// Only hides the agent: no file of it is touched. The others keep today's lead.
+async function removeAgent(name) {
+  const next = { ...settings, removed: { ...settings.removed, [name]: Date.now() } };
+  if (settings.lead !== "") {
+    const rest = [...agents.keys()].filter((other) => other !== name).sort();
+    Object.assign(next, { lead: (lead !== name ? lead : rest.find((other) => other > name) ?? rest[0]) || null, leadDay: localDay() });
+  }
+  await write(room, "settings.json", JSON.stringify(next));
+  settings = next;
+  pinned = "";
+  await refresh(room);
+  draw();
+  notice(t("removed", name));
+}
+
 // Options an agent offers: lines "A: …", "B: …" at the very end of its message, at least two and in order.
 function choicesOf(text) {
   // What stands in a ``` block is only shown, also when the block is not closed.
@@ -590,6 +617,12 @@ function draw(scroll) {
         card.append(line);
       }
       card.append(element("small", "", report ? t("reported", report.at || t("unknown")) : t("noReport")));
+      if (known === "away") {
+        const remove = element("button", "remove", t("removeAgent"));
+        remove.type = "button";
+        remove.onclick = attempt(() => removeAgent(name));
+        card.append(remove);
+      }
       item.append(button, card);
       return item;
     }),
