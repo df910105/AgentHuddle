@@ -235,7 +235,19 @@ function readJson(file, fallback) {
 function writeWhole(file, text) {
   const temporary = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temporary, text);
-  fs.renameSync(temporary, file);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return fs.renameSync(temporary, file);
+    } catch (error) {
+      // Windows refuses for a moment while the page or a virus scanner reads the old file.
+      if (attempt < 20 && ["EPERM", "EACCES", "EBUSY"].includes(error.code)) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+        continue;
+      }
+      fs.rmSync(temporary, { force: true });
+      throw error;
+    }
+  }
 }
 
 export function parseMessage(id, text) {
@@ -303,7 +315,11 @@ export function newRules(room, name) {
   const file = path.join(room, "agents", `${name}.rules.json`);
   const now = roomRules(room);
   if (readJson(file, "") === now) return "";
-  writeWhole(file, JSON.stringify(now));
+  try {
+    writeWhole(file, JSON.stringify(now));
+  } catch {
+    // The agent gets the same rules once more next time.
+  }
   return now;
 }
 
@@ -346,7 +362,13 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
   fs.mkdirSync(folder, { recursive: true });
   const seenFile = path.join(folder, `${name}.seen.json`);
   const presence = path.join(folder, `${name}.json`);
-  const report = (state) => writeWhole(presence, JSON.stringify({ state, at: Date.now() }));
+  const report = (state) => {
+    try {
+      writeWhole(presence, JSON.stringify({ state, at: Date.now() }));
+    } catch {
+      // The page shows an old state for a while; that must not end the listening.
+    }
+  };
   const end = timeout ? Date.now() + timeout * 1000 : Infinity;
   let reported = 0;
   for (;;) {

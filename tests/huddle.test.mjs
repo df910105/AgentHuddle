@@ -125,3 +125,11 @@ test("messages sent in the same millisecond keep their order", () => {
   for (const from of names) sendMessage(folder, { from, to: "human", text: "x" });
   assert.deepEqual(readMessages(folder).map((message) => message.from), names);
 });
+
+test("a state file that cannot be written does not end the listening", async () => {
+  const folder = room();
+  fs.mkdirSync(path.join(folder, "agents", "a.json", "x"), { recursive: true });
+  human(folder, "a", "hi");
+  assert.equal((await waitForMessages(folder, "a", { timeout: 5, every: 10 })).length, 1);
+  assert.deepEqual(fs.readdirSync(path.join(folder, "agents")).filter((name) => name.endsWith(".tmp")), []);
+});
