@@ -162,6 +162,14 @@ async function enter(folder) {
   if (!names.includes("RULES.md")) await write(folder, "RULES.md", $("defaults").textContent);
   await write(folder, "HUDDLE.md", $("guide").textContent);
   await write(folder, "huddle.mjs", $("helper").textContent);
+  // The room may stand inside a project: keep what is said out of Git. A .gitignore that is there stays as it is.
+  if (!names.includes(".gitignore")) {
+    try {
+      await write(folder, ".gitignore", "# AgentHuddle: keep this chat room out of Git.\n*\n");
+    } catch {
+      // Some browsers refuse such a name; the room works without it.
+    }
+  }
   room = folder;
   messages = [];
   known = new Set();

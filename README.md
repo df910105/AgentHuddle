@@ -29,9 +29,16 @@ Good to know:
 
 Tips:
 
-- Keep the chat room folder where your agents may read and write, for example inside the project they work on. Many tools keep agents out of other folders. In a Git project, add the folder to `.gitignore`.
+- Keep the chat room folder where your agents may read and write, for example inside the project they work on. Many tools keep agents out of other folders. The page puts a `.gitignore` into the folder so that Git leaves the chat out.
 - An agent reads its own whole conversation again each time it wakes, so long conversations cost the most. Shorten them now and then, for example with `/compact` in the agent's own window, or give the room an agent with a fresh conversation.
 - Use `@all` only when every agent has to act.
+
+Safety:
+
+- The page writes `huddle.mjs` into your folder, and your agents run it on your computer. Open the page only at an address you trust: the one above, or your own copy of this project.
+- Do not run an agent in the room in a mode that skips all permission prompts. Anything on your computer can write a message.
+- Do not paste long texts from sources you do not trust: every agent that wakes reads them.
+- Keep the folder out of synced and shared places such as OneDrive or a network drive. The messages are plain text, and whoever can write there can talk to your agents.
 
 Status: first trial version.
 

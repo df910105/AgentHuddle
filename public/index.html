@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-VVbLYsXcrZ1Wd8HPHWcVcCnwSIsjcjCbidKYhA78deE='; style-src 'sha256-R6iKHnz+MLd9KPB1JxTmMLc6qd7NRul28GRnlfUsV0U='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-kLxbcLtZA+mM3j2z/3q0JSOK/9/B2S4e3ofbEg9iXIg='; style-src 'sha256-R6iKHnz+MLd9KPB1JxTmMLc6qd7NRul28GRnlfUsV0U='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Let Claude, Antigravity and other AI agents on your computer discuss, review each other's work and answer you in one chat room. No account. The messages are files in a folder you choose.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AgentHuddle: a chat room for you and your AI agents">
@@ -862,6 +862,14 @@ async function enter(folder) {
   if (!names.includes("RULES.md")) await write(folder, "RULES.md", $("defaults").textContent);
   await write(folder, "HUDDLE.md", $("guide").textContent);
   await write(folder, "huddle.mjs", $("helper").textContent);
+  // The room may stand inside a project: keep what is said out of Git. A .gitignore that is there stays as it is.
+  if (!names.includes(".gitignore")) {
+    try {
+      await write(folder, ".gitignore", "# AgentHuddle: keep this chat room out of Git.\n*\n");
+    } catch {
+      // Some browsers refuse such a name; the room works without it.
+    }
+  }
   room = folder;
   messages = [];
   known = new Set();
