@@ -8,7 +8,7 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
+  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
@@ -360,6 +360,26 @@ $("rulesForm").onsubmit = async (event) => {
     $("rulesError").textContent = t("failed", error.message);
   }
 };
+// Follows the system until the visitor chooses.
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => (document.documentElement.style.colorScheme || (systemDark.matches ? "dark" : "light")) === "dark";
+function drawTheme() {
+  $("theme").classList.toggle("dark", isDark());
+  $("theme").title = t(isDark() ? "toLight" : "toDark");
+  $("theme").setAttribute("aria-label", $("theme").title);
+}
+systemDark.onchange = drawTheme;
+$("theme").onclick = () => {
+  const next = isDark() ? "light" : "dark";
+  document.documentElement.style.colorScheme = next;
+  drawTheme();
+  try {
+    localStorage.setItem("huddle-theme", next);
+  } catch {
+    // Storage is blocked: the choice lasts until the page is closed.
+  }
+};
+drawTheme();
 $("about").onclick = () => $("aboutDialog").showModal();
 $("aboutClose").onclick = () => $("aboutDialog").close();
 $("name").oninput = drawPrompt;

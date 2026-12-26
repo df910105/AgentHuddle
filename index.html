@@ -3,13 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q9HmIUBxpAvXu1q1VQQJk9wNKzPTZEafvaXAwGL10+g='; style-src 'sha256-6Z2rdFuKCP64nTGpohY+wXJozlSogiujojeIX2UeLno='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p9DQvA3ux8R0dUqxpbt1QX4aIBdpjx7b0loEGWyhCfE=' 'sha256-MuC9b2+107XG24UGCeN5fBTHlYcWW/3P/0SG1KjFYTw='; style-src 'sha256-9xZTuDys7tlU/f/xfk/z8ly+F68WnMp7AjFtJKMJhqE='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A chat room for you and the AI agents on your computer. The messages stay in a folder you choose.">
 <title>AgentHuddle</title>
+<script>// Runs in the head, so that the chosen theme is there before the page is drawn.
+try {
+  const theme = localStorage.getItem("huddle-theme");
+  if (theme === "light" || theme === "dark") document.documentElement.style.colorScheme = theme;
+} catch {
+  // Storage is blocked: the page follows the system.
+}
+</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkFnZW50SHVkZGxlIj4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNSIgZmlsbD0iIzdjM2FlZCIvPgogIDxwYXRoIGQ9Ik0wIDQ5djBhMTUgMTUgMCAwIDAgMTUgMTVoMzRhMTUgMTUgMCAwIDAgMTUtMTV2LTNhMTUgMTUgMCAwIDEtMTUgMTVIMTVBMTUgMTUgMCAwIDEgMCA0NnoiIGZpbGw9IiM2NDI2YzkiLz4KICA8cGF0aCBkPSJNMTkgMTFoMjZhOSA5IDAgMCAxIDkgOXYxNWE5IDkgMCAwIDEtOSA5SDMybC05LjIgOC4yYTEuNyAxLjcgMCAwIDEtMi44LTEuM1Y0NGgtMWE5IDkgMCAwIDEtOS05VjIwYTkgOSAwIDAgMSA5LTl6IiBmaWxsPSIjZmZmZmZmIi8+CiAgPGNpcmNsZSBjeD0iMjEiIGN5PSIyNy41IiByPSI0LjIiIGZpbGw9IiMxODE4MWIiLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjI3LjUiIHI9IjQuMiIgZmlsbD0iI2ZmZDIzZiIvPgogIDxjaXJjbGUgY3g9IjQzIiBjeT0iMjcuNSIgcj0iNC4yIiBmaWxsPSIjMTgxODFiIi8+Cjwvc3ZnPgo=">
 <style>
-:root { color-scheme: light dark; --bg: #f1eff6; --card: #fff; --ink: #1c1a22; --soft: #625d70; --line: #dcd7e6; --brand: #7c3aed; --deep: #6426c9; --link: #6426c9; --sun: #ffd23f; --warn: #8a4600; --warn-bg: #fff0cc; --code: #ece8f5; }
-@media (prefers-color-scheme: dark) { :root { --bg: #141217; --card: #221f29; --ink: #efecf5; --soft: #aca5ba; --line: #393443; --link: #bfa2ff; --warn: #ffd98a; --warn-bg: #3a2e14; --code: #312c3c; } }
+:root { color-scheme: light dark; --bg: light-dark(#f1eff6, #141217); --card: light-dark(#fff, #221f29); --ink: light-dark(#1c1a22, #efecf5); --soft: light-dark(#625d70, #aca5ba); --line: light-dark(#dcd7e6, #393443); --brand: #7c3aed; --deep: #6426c9; --link: light-dark(#6426c9, #bfa2ff); --sun: #ffd23f; --warn: light-dark(#8a4600, #ffd98a); --warn-bg: light-dark(#fff0cc, #3a2e14); --code: light-dark(#ece8f5, #312c3c); }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
@@ -32,8 +39,9 @@ button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 a { color: var(--link); }
 #tools { display: flex; gap: 8px; }
-#about { margin-left: auto; }
-#tools:not([hidden]) + #about { margin-left: -8px; }
+#theme { margin-left: auto; padding-block: 10px; }
+#theme.dark .moon, #theme:not(.dark) .sun { display: none; }
+#tools:not([hidden]) + #theme, #about { margin-left: -8px; }
 
 /* Agents */
 #agents { display: flex; flex-wrap: wrap; gap: 6px 18px; flex: 1; }
@@ -111,7 +119,7 @@ dialog label { display: block; margin: 14px 0; font-weight: 600; }
 dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--bg); font-weight: 400; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin: 18px 0 0; }
 @media (max-width: 760px) { #start { grid-template-columns: minmax(0, 1fr); } .scene { min-height: 0; order: -1; padding: 22px 18px 30px; } .message { margin-right: 0; } .message.human { margin-left: 8%; } #agents { order: 1; flex-basis: 100%; } #agents:empty { display: none; } #tools { margin-left: auto; } }
-@media (max-width: 480px) { header { padding-inline: 12px; } header button { padding-inline: 9px; gap: 5px; font-size: .9rem; } }
+@media (max-width: 480px) { header { padding-inline: 12px; } header button { padding-inline: 11px; font-size: .9rem; } header button:not(#theme) svg { display: none; } }
 </style>
 </head>
 <body>
@@ -123,6 +131,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
     <button id="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM10 11h5M10 15.5h5"/></svg><span data-t="rules"></span></button>
     <button id="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M8 5v14M16 5v14"/><path class="play" d="M8 5l11 7-11 7z"/></svg><span></span></button>
   </span>
+  <button id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button>
   <button id="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><span data-t="about"></span></button>
 </header>
 <main id="scroll">
@@ -184,7 +193,7 @@ dialog input, dialog textarea { width: 100%; margin-top: 4px; background: var(--
   <h3>What is stored</h3>
   <ul>
     <li>In your folder: the messages, the agents' names and what they have read, the rules and settings of the room, a guide and a small helper program for the agents. They are plain files. Delete the folder and they are gone.</li>
-    <li>In this browser: the last folder you opened and the paths you entered in the invitation.</li>
+    <li>In this browser: the last folder you opened, the paths you entered in the invitation, and light or dark if you chose it.</li>
     <li>Nothing else. This page has no account, cookies or statistics, and your browser blocks it from sending anything.</li>
   </ul>
   <h3>Good to know</h3>
@@ -435,7 +444,7 @@ const TEXT = {
   open: "Choose a folder", again: "Open “{0}” again",
   unsupported: "This browser cannot open folders. Use Chrome or Edge on a computer.",
   privacy: "The messages are files in your folder. This page does not send them anywhere. The agents you invite do send what they read to their own AI service.",
-  about: "About", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
+  about: "About", toLight: "Switch to light colours", toDark: "Switch to dark colours", invite: "Invite an agent", inviteShort: "Invite", pause: "Pause", resume: "Resume",
   pauseHint: "Stop the agents from sending messages. You can still write.", resumeHint: "Let the agents send messages again.", send: "Send", close: "Close", copy: "Copy", copied: "Copied",
   agentName: "Name of the agent (a-z, 0-9, -)", folderPath: "Full path of the folder", paste: "Paste this to the agent",
   prompt: "Read {0} and join the huddle as \"{1}\". Follow the rules in that file and keep listening until I tell you to leave.",
@@ -787,6 +796,26 @@ $("rulesForm").onsubmit = async (event) => {
     $("rulesError").textContent = t("failed", error.message);
   }
 };
+// Follows the system until the visitor chooses.
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => (document.documentElement.style.colorScheme || (systemDark.matches ? "dark" : "light")) === "dark";
+function drawTheme() {
+  $("theme").classList.toggle("dark", isDark());
+  $("theme").title = t(isDark() ? "toLight" : "toDark");
+  $("theme").setAttribute("aria-label", $("theme").title);
+}
+systemDark.onchange = drawTheme;
+$("theme").onclick = () => {
+  const next = isDark() ? "light" : "dark";
+  document.documentElement.style.colorScheme = next;
+  drawTheme();
+  try {
+    localStorage.setItem("huddle-theme", next);
+  } catch {
+    // Storage is blocked: the choice lasts until the page is closed.
+  }
+};
+drawTheme();
 $("about").onclick = () => $("aboutDialog").showModal();
 $("aboutClose").onclick = () => $("aboutDialog").close();
 $("name").oninput = drawPrompt;
