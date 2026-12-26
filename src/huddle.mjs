@@ -71,8 +71,8 @@ export function readMessages(room) {
       try {
         return parseMessage(name, fs.readFileSync(path.join(folder, name), "utf8"));
       } catch (error) {
-        // A message may be moved to archive while an agent is reading.
-        if (error.code === "ENOENT") return null;
+        // A message may be locked or moved to archive while an agent is reading (Windows throws EPERM/EACCES/EBUSY).
+        if (["ENOENT", "EPERM", "EACCES", "EBUSY"].includes(error.code)) return null;
         throw error;
       }
     })
@@ -204,7 +204,7 @@ export function saveStatus(room, name, text) {
 export function leaveRoom(room, name) {
   if (!NAME.test(name ?? "") || name === "human" || name === "all") throw new Error("Give your own name with --as (a-z, 0-9, -).");
   fs.mkdirSync(path.join(room, "agents"), { recursive: true });
-  writeWhole(path.join(room, "agents", `${name}.json`), JSON.stringify({ state: "away", at: Date.now() }));
+  writeWhole(path.join(room, "agents", `${name}.json`), JSON.stringify({ state: "away", left: true, at: Date.now() }));
 }
 
 // After an answer: does the human want a usage report with it?
@@ -221,13 +221,27 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
   fs.mkdirSync(folder, { recursive: true });
   const seenFile = path.join(folder, `${name}.seen.json`);
   const presence = path.join(folder, `${name}.json`);
-  const report = (state) => {
+  const report = (state, extra = {}) => {
     try {
-      writeWhole(presence, JSON.stringify({ state, at: Date.now() }));
+      writeWhole(presence, JSON.stringify({ state, ...extra, at: Date.now() }));
     } catch {
       // The page shows an old state for a while; that must not end the listening.
     }
   };
+  // An old /leave already in the room must not kick out a newly joining or rejoining agent.
+  const prior = readJson(presence, null);
+  const rejoining = !prior || Boolean(prior.left) || (prior.state === "away" && Date.now() - (prior.at ?? 0) > 20000);
+  if (rejoining) {
+    const existingLeaves = readMessages(room).filter((message) => asksLeave(message)).map((message) => message.id);
+    if (existingLeaves.length) {
+      const merged = [...new Set([...readJson(seenFile, []), ...existingLeaves])];
+      try {
+        writeWhole(seenFile, JSON.stringify(merged));
+      } catch {
+        // Best-effort; next wake will still merge seen IDs.
+      }
+    }
+  }
   const end = timeout ? Date.now() + timeout * 1000 : Infinity;
   let reported = 0;
   for (;;) {
@@ -235,9 +249,13 @@ export async function waitForMessages(room, name, { timeout = 0, every = 1000 } 
     const messages = readMessages(room);
     const unread = messages.filter((message) => !seen.has(message.id) && message.from !== name);
     if (!settings(room).paused && unread.some((message) => isFor(message, name))) {
-      writeWhole(seenFile, JSON.stringify(messages.map((message) => message.id)));
+      // Keep any seen ID whose file is still in messages/ (e.g. transiently locked with EPERM) so it never replays.
+      const msgFolder = path.join(room, "messages");
+      const onDisk = new Set(fs.existsSync(msgFolder) ? fs.readdirSync(msgFolder) : []);
+      const nextSeen = [...new Set([...seen].filter((id) => onDisk.has(id)).concat(messages.map((message) => message.id)))];
+      writeWhole(seenFile, JSON.stringify(nextSeen));
       const leaving = unread.some((message) => asksLeave(message) && isFor(message, name));
-      report(leaving ? "away" : "working");
+      report(leaving ? "away" : "working", leaving ? { left: true } : {});
       return unread;
     }
     if (Date.now() >= end) {

@@ -208,15 +208,60 @@ test("/leave marks the agent away and tells it to stop listening", async () => {
   const folder = room();
   const tool = path.join(folder, "huddle.mjs");
   fs.copyFileSync(new URL("../src/huddle.mjs", import.meta.url), tool);
+  fs.mkdirSync(path.join(folder, "agents"), { recursive: true });
+  fs.writeFileSync(path.join(folder, "agents", "a.json"), JSON.stringify({ state: "working", at: Date.now() }));
   human(folder, "a", "/leave @a");
   const out = execFileSync(process.execPath, [tool, "wait", "--as", "a", "--timeout", "5"], { encoding: "utf8" });
   assert.match(out, /Stop listening/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(folder, "agents", "a.json"), "utf8")).state, "away");
+  const state = JSON.parse(fs.readFileSync(path.join(folder, "agents", "a.json"), "utf8"));
+  assert.equal(state.state, "away");
+  assert.equal(state.left, true);
   leaveRoom(folder, "b");
   assert.equal(JSON.parse(fs.readFileSync(path.join(folder, "agents", "b.json"), "utf8")).state, "away");
   assert.throws(() => leaveRoom(folder, "../b"));
   assert.equal(asksLeave({ from: "human", text: "/leaves" }), false);
   assert.equal(asksLeave({ from: "b", text: "/leave" }), false);
+});
+
+test("an old /leave does not kick out a newly joining or rejoining agent, but still wakes a working agent", async () => {
+  const folder = room();
+  human(folder, "all", "/leave");
+  // Brand-new agent joining after an old /leave stays listening (not kicked out).
+  assert.equal((await waitForMessages(folder, "newbie", { timeout: 0.05, every: 10 })).length, 0);
+  // Agent that previously left and rejoins is not kicked out by the old /leave.
+  leaveRoom(folder, "rejoiner");
+  assert.equal((await waitForMessages(folder, "rejoiner", { timeout: 0.05, every: 10 })).length, 0);
+  // Agent that was working when /leave arrived MUST still receive it and be marked away.
+  fs.writeFileSync(path.join(folder, "agents", "worker.json"), JSON.stringify({ state: "working", at: Date.now() }));
+  const got = await waitForMessages(folder, "worker", { timeout: 0.2, every: 10 });
+  assert.equal(got.length, 1);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(folder, "agents", "worker.json"), "utf8")).state, "away");
+});
+
+test("readMessages tolerates EPERM/EACCES/EBUSY and seen.json keeps transiently locked messages", async () => {
+  const folder = room();
+  human(folder, "a", "first");
+  assert.equal((await waitForMessages(folder, "a", { timeout: 0.2, every: 10 })).length, 1);
+  const [firstId] = fs.readdirSync(path.join(folder, "messages"));
+  human(folder, "a", "second");
+  const realRead = fs.readFileSync;
+  fs.readFileSync = (file, ...args) => {
+    if (String(file).endsWith(firstId)) throw Object.assign(new Error("locked"), { code: "EPERM" });
+    return realRead.call(fs, file, ...args);
+  };
+  try {
+    const msgs = readMessages(folder);
+    assert.equal(msgs.length, 1);
+    assert.equal(msgs[0].text, "second");
+    // Waking on "second" while "first" is transiently EPERM must NOT drop firstId from seen.json.
+    const woken = await waitForMessages(folder, "a", { timeout: 0.2, every: 10 });
+    assert.equal(woken.length, 1);
+    assert.equal(woken[0].text, "second");
+  } finally {
+    fs.readFileSync = realRead;
+  }
+  // Once "first" is readable again, it must NOT be replayed.
+  assert.equal((await waitForMessages(folder, "a", { timeout: 0.05, every: 10 })).length, 0);
 });
 
 test("/summary prompts the addressed agent to summarize", () => {
@@ -230,9 +275,8 @@ test("/summary prompts the addressed agent to summarize", () => {
   assert.equal(asksSummary({ from: "b", text: "/summary" }), false);
 });
 
-test("/archive copies, verifies, and moves messages without losing any on failure", async () => {
+test("/archive copies raw bytes, moves only confirmed files, keeps mutated files, and skips already-archived files", async () => {
   const pageSrc = fs.readFileSync(new URL("../src/page.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  // Extract write, read, and archiveMessages from src/page.js so we test the real implementation.
   const slice = (startMarker, endMarker) => {
     const start = pageSrc.indexOf(startMarker);
     const end = pageSrc.indexOf(endMarker, start);
@@ -243,7 +287,9 @@ test("/archive copies, verifies, and moves messages without losing any on failur
   const ctx = {};
   vm.runInNewContext(`${helpers}\nthis.archiveMessages = archiveMessages;`, ctx);
 
-  function mockDir(backing = new Map(), { corruptOnWrite = null } = {}) {
+  const toBytes = (value) => (ArrayBuffer.isView(value) ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : new TextEncoder().encode(String(value)));
+  function mockDir(backing = new Map(), { corruptOnWrite = null, mutateAfterRead = null } = {}) {
+    const readCounts = new Map();
     return {
       _map: backing,
       async *keys() {
@@ -259,16 +305,34 @@ test("/archive copies, verifies, and moves messages without losing any on failur
       async getFileHandle(name, { create = false } = {}) {
         if (!backing.has(name)) {
           if (!create) throw Object.assign(new Error("Not found"), { name: "NotFoundError" });
-          backing.set(name, "");
+          backing.set(name, new Uint8Array());
         }
         return {
           async getFile() {
-            return { async text() { return backing.get(name); } };
+            return {
+              async arrayBuffer() {
+                const seen = (readCounts.get(name) ?? 0) + 1;
+                readCounts.set(name, seen);
+                if (mutateAfterRead === name && seen === 2) {
+                  backing.set(name, toBytes("from: human\nto: all\n\nchanged!\n"));
+                }
+                const data = toBytes(backing.get(name));
+                return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+              },
+            };
           },
           async createWritable() {
             return {
               async write(content) {
-                backing.set(name, corruptOnWrite === name ? `${content}!corrupted` : content);
+                const bytes = toBytes(content);
+                if (corruptOnWrite === name) {
+                  const bad = new Uint8Array(bytes.length + 1);
+                  bad.set(bytes);
+                  bad[bytes.length] = 0x21;
+                  backing.set(name, bad);
+                } else {
+                  backing.set(name, bytes);
+                }
               },
               async close() {},
             };
@@ -276,31 +340,62 @@ test("/archive copies, verifies, and moves messages without losing any on failur
         };
       },
       async removeEntry(name) {
+        if (!backing.has(name)) throw Object.assign(new Error("Not found"), { name: "NotFoundError" });
         backing.delete(name);
       },
     };
   }
 
-  // Happy path: all messages copied, verified, and removed from messages/.
+  // 1. Raw non-UTF-8 bytes (e.g. Big5) survive byte-for-byte; unconfirmed new file is NOT moved; already-gone file is skipped; mutated file stays in messages/.
+  const big5Bytes = new Uint8Array([0x66, 0x72, 0x6f, 0x6d, 0x3a, 0x20, 0x68, 0x75, 0x6d, 0x61, 0x6e, 0x0a, 0x74, 0x6f, 0x3a, 0x20, 0x61, 0x6c, 0x6c, 0x0a, 0x0a, 0xa4, 0xa4, 0xa4, 0xe5, 0x0a]);
   const root = mockDir();
-  const box = await root.getDirectoryHandle("messages", { create: true });
-  box._map.set("20261226T000001000Z-human-aaaa.md", "from: human\nto: all\n\nhello\n");
-  box._map.set("20261226T000002000Z-claude-bbbb.md", "from: claude\nto: human\n\nhi\n");
-  const moved = await ctx.archiveMessages(root);
-  assert.equal(moved.count, 2);
-  assert.equal(box._map.size, 0);
+  const box = mockDir(new Map(), { mutateAfterRead: "20261226T000002000Z-claude-bbbb.md" });
+  root._map.set("messages", box);
+  box._map.set("20261226T000001000Z-human-aaaa.md", big5Bytes);
+  box._map.set("20261226T000002000Z-claude-bbbb.md", toBytes("from: claude\nto: human\n\ninitial\n"));
+  box._map.set("20261226T000003000Z-human-cccc.md", toBytes("from: human\nto: all\n\narrived later\n"));
+  // Confirm only files 1, 2, and a missing file (already archived by another tab). File 3 arrived after dialog opened.
+  const moved = await ctx.archiveMessages(root, ["20261226T000001000Z-human-aaaa.md", "20261226T000002000Z-claude-bbbb.md", "20261226T000000000Z-gone-0000.md"]);
+  assert.equal(moved.count, 1);
   const archived = (await (await root.getDirectoryHandle("archive")).getDirectoryHandle(moved.folderName))._map;
-  assert.equal(archived.get("20261226T000001000Z-human-aaaa.md"), "from: human\nto: all\n\nhello\n");
-  assert.equal(archived.get("20261226T000002000Z-claude-bbbb.md"), "from: claude\nto: human\n\nhi\n");
+  assert.deepEqual(archived.get("20261226T000001000Z-human-aaaa.md"), big5Bytes);
+  assert.equal(box._map.has("20261226T000001000Z-human-aaaa.md"), false);
+  // Mutated file 2 stayed in messages/ and stale copy was cleaned up from archive/.
+  assert.equal(box._map.has("20261226T000002000Z-claude-bbbb.md"), true);
+  assert.equal(archived.has("20261226T000002000Z-claude-bbbb.md"), false);
+  // Unconfirmed file 3 was never touched.
+  assert.equal(box._map.has("20261226T000003000Z-human-cccc.md"), true);
 
-  // Mid-way verification failure: file 1 moved safely, file 2 kept in messages/ (never deleted!).
+  // 2. Mid-way verification failure reports how many were moved and preserves the failing original.
   const rootFail = mockDir(new Map(), { corruptOnWrite: "20261226T000002000Z-claude-bbbb.md" });
   const boxFail = await rootFail.getDirectoryHandle("messages", { create: true });
-  boxFail._map.set("20261226T000001000Z-human-aaaa.md", "from: human\nto: all\n\nfirst\n");
-  boxFail._map.set("20261226T000002000Z-claude-bbbb.md", "from: claude\nto: human\n\nsecond\n");
-  await assert.rejects(() => ctx.archiveMessages(rootFail), /verification failed/);
+  boxFail._map.set("20261226T000001000Z-human-aaaa.md", toBytes("from: human\nto: all\n\nfirst\n"));
+  boxFail._map.set("20261226T000002000Z-claude-bbbb.md", toBytes("from: claude\nto: human\n\nsecond\n"));
+  await assert.rejects(
+    () => ctx.archiveMessages(rootFail, ["20261226T000001000Z-human-aaaa.md", "20261226T000002000Z-claude-bbbb.md"]),
+    (error) => /verification failed/.test(error.message) && error.moved === 1,
+  );
   assert.equal(boxFail._map.has("20261226T000001000Z-human-aaaa.md"), false);
-  assert.equal(boxFail._map.get("20261226T000002000Z-claude-bbbb.md"), "from: claude\nto: human\n\nsecond\n");
+  assert.equal(boxFail._map.has("20261226T000002000Z-claude-bbbb.md"), true);
+});
+
+test("malformed slash commands never fall through and /summary requires a lead unless an agent is mentioned", () => {
+  const pageSrc = fs.readFileSync(new URL("../src/page.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const start = pageSrc.indexOf("function mentioned(");
+  const end = pageSrc.indexOf("function receivers(", start);
+  assert.ok(start >= 0 && end > start);
+  const ctx = { agents: new Map([["claude", "listening"], ["antigravity", "listening"]]), lead: "claude" };
+  vm.runInNewContext(`${pageSrc.slice(start, end)}\nthis.parseSlash = parseSlash;`, ctx);
+
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(ctx.parseSlash("/leave @ghost now")), { cmd: "/leave", error: ["noAgent", "ghost"] });
+  assert.deepEqual(plain(ctx.parseSlash("/archive now")), { cmd: "/archive", error: ["badCommand", "/archive"] });
+  assert.deepEqual(plain(ctx.parseSlash("/lead @claude please")), { cmd: "/lead", error: ["badCommand", "/lead @name"] });
+  assert.deepEqual(plain(ctx.parseSlash("/help extra")), { cmd: "/help", error: ["badCommand", "/help"] });
+  assert.deepEqual(plain(ctx.parseSlash("/leave @claude @antigravity")), { cmd: "/leave", to: "claude, antigravity" });
+  assert.deepEqual(plain(ctx.parseSlash("/summary", ctx.agents, "")), { cmd: "/summary", error: ["needLead"] });
+  assert.deepEqual(plain(ctx.parseSlash("/summary", ctx.agents, "claude")), { cmd: "/summary", to: "claude" });
+  assert.deepEqual(plain(ctx.parseSlash("/summary @antigravity", ctx.agents, "")), { cmd: "/summary", to: "antigravity" });
 });
 
 test("page defines all room commands and never inserts raw HTML", () => {
