@@ -1,0 +1,13 @@
+// Puts everything into one file, index.html. The page may run only its own script and may not connect anywhere.
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+
+const source = (name) => fs.readFileSync(new URL(`src/${name}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const hash = (text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
+const script = source("page.js");
+const parts = { HELPER: source("huddle.mjs"), GUIDE: source("HUDDLE.md"), SCRIPT: script, SCRIPT_HASH: hash(script) };
+for (const text of [parts.HELPER, parts.GUIDE, script]) if (/<\/script|<!--/i.test(text)) throw new Error("A source file would end its script element.");
+const page = source("page.html");
+parts.STYLE_HASH = hash(page.match(/<style>([\s\S]*?)<\/style>/)[1]);
+fs.writeFileSync(new URL("index.html", import.meta.url), page.replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => parts[key]));
+console.log("index.html written");
